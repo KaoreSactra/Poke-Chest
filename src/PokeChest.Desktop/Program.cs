@@ -8,10 +8,23 @@ namespace PokeChest.Desktop;
 
 internal static class Program
 {
+    private const string InstanceName = "PokeChest.Desktop";
+
     // Main síncrono: a janela precisa ficar na thread principal (Windows e macOS).
     [STAThread]
     private static void Main()
     {
+        // Uma instância só: com o app na bandeja, abrir de novo apenas traz a janela de volta.
+        using var mutex = new Mutex(true, InstanceName, out var first);
+        using var wake = OperatingSystem.IsWindows()
+            ? new EventWaitHandle(false, EventResetMode.AutoReset, InstanceName + ".abrir")
+            : null;
+        if (!first && wake is not null)
+        {
+            wake.Set();
+            return;
+        }
+
         // Lista de saves, cofre e backups ficam aqui.
         var data = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData, Environment.SpecialFolderOption.Create),
@@ -29,10 +42,13 @@ internal static class Program
 
         // No macOS fica a moldura do sistema; nos demais, a barra de título é da interface.
         var ownFrame = !OperatingSystem.IsMacOS();
-        var url = new Uri(server.Urls.First() + (ownFrame ? "/?moldura=propria" : "/"));
+        var address = server.Urls.First();
+        var url = new Uri(address + (ownFrame ? "/?moldura=propria" : "/"));
+        var icon = Path.Combine(AppContext.BaseDirectory, "assets", OperatingSystem.IsWindows() ? "app.ico" : "app.png");
 
         var window = new PhotinoWindow()
             .SetTitle("PokeChest")
+            .SetIconFile(icon)
             .SetUseOsDefaultSize(false)
             .SetUseOsDefaultLocation(false)
             .SetSize(1200, 800)
@@ -40,7 +56,8 @@ internal static class Program
             .SetChromeless(ownFrame)
             .Center();
 
-        WindowControls.Attach(window, library);
+        using var app = new AppWindows(window, preferences, address, icon, wake);
+        WindowControls.Attach(window, library, app);
         window.Load(url);
         window.WaitForClose();
 

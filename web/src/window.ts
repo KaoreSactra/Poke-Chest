@@ -15,13 +15,15 @@ export const desktop = typeof window.external?.sendMessage === "function";
 
 export type WindowCommand =
   | "minimize" | "maximize" | "close" | "grab" | "move" | "resize"
-  | "add-save" | "scan-folder" | "import";
+  | "add-save" | "scan-folder" | "import"
+  | "open-mini" | "mini-collapse" | "mini-expand" | "mini-full" | "release";
 
 export type Candidate = { path: string; game: string; trainer: string; modified: string; added: boolean };
 
 export type AppMessage =
   | { type: "saves-changed"; rejected: (string | null)[] }
   | { type: "scanning" }
+  | { type: "pet"; walking: boolean; facing: number }
   | { type: "scan-result"; candidates: Candidate[]; error?: string };
 
 const listeners = new Set<(message: AppMessage) => void>();
@@ -37,6 +39,14 @@ export function onMessage(listener: (message: AppMessage) => void) {
 
 export function send(type: WindowCommand, dx = 0, dy = 0) {
   window.external.sendMessage?.(JSON.stringify({ type, dx, dy, scale: window.devicePixelRatio }));
+}
+
+/** Solta um Pokémon na área de trabalho; sem argumento, um qualquer do cofre. */
+export function openPet(pokemon?: { species: number; tag: string; shiny: boolean }) {
+  const query = pokemon
+    ? new URLSearchParams({ n: String(pokemon.species), tag: pokemon.tag, shiny: String(pokemon.shiny) }).toString()
+    : "";
+  window.external.sendMessage?.(JSON.stringify({ type: "open-pet", scale: window.devicePixelRatio, query }));
 }
 
 /** Adiciona os itens marcados da última busca em pasta. */

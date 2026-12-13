@@ -399,3 +399,96 @@ button.slot > .selo-gmax img { width: 70%; height: 70%; }
 .previa li { display: flex; justify-content: space-between; gap: 10px; padding: 3px 0; color: var(--suave); overflow-wrap: anywhere; }
 .previa li.escolhido { color: #9be38a; font-weight: 800; }
 .previa small { flex-shrink: 0; }
+
+/* ---------- Mini Pokédex ---------- */
+.trilho button.abrir-mini { margin-top: auto; }
+.mini #root { display: flex; flex-direction: column; background-color: var(--noite); }
+/* O aparelho: corpo vermelho, lente, visor com moldura, lista e botões. */
+.aparelho { --corpo: #c8333f; --sombra: #7d1824; --luz: #f0666f; display: flex; flex-direction: column; gap: 7px; height: 100vh; padding: 0 12px 10px; outline: none; user-select: none; background: linear-gradient(160deg, var(--luz), var(--corpo) 30%, #a8222f); border: 3px solid var(--sombra); box-shadow: inset 0 0 0 2px #ffffff30; }
+.aparelho > header { display: flex; align-items: center; gap: 7px; height: 56px; flex-shrink: 0; margin: 0 -12px; padding: 0 0 0 12px; border-bottom: 3px solid var(--sombra); box-shadow: 0 2px 0 #ffffff40; touch-action: none; }
+.lente { width: 38px; height: 38px; border-radius: 50%; border: 4px solid #e9eef5; background: radial-gradient(circle at 34% 30%, #e8fbff 0 9%, #62c8ff 24%, #1668c4 70%, #0b3a78); box-shadow: 0 0 0 2px var(--sombra), 0 0 14px #62c8ff99; animation: pulsa 2.8s ease-in-out infinite; }
+.led { width: 11px; height: 11px; align-self: flex-start; margin-top: 10px; border-radius: 50%; border: 2px solid var(--sombra); }
+.led.vermelho { background: #ff6b6b; }
+.led.amarelo { background: #ffd84d; }
+.led.verde { background: #67dd72; }
+.aparelho > header > div { display: flex; margin-left: auto; align-self: flex-start; }
+.aparelho > header button { width: 34px; height: 32px; display: grid; place-items: center; color: #fff; }
+.aparelho > header button:hover { background: #00000033; }
+.aparelho > header .ic { width: 14px; height: 14px; }
+
+.moldura { flex-shrink: 0; padding: 9px 9px 5px; background: #dfe3ea; border-radius: 10px 10px 10px 28px; box-shadow: inset 0 -3px #aab1bd, 0 3px 0 var(--sombra); color: #222b3a; }
+.visor { height: 214px; display: flex; flex-direction: column; overflow: hidden; padding: 6px 8px; border-radius: 6px; border: 3px solid #4a5362; color: #e9fbff; background: repeating-linear-gradient(0deg, #ffffff0a 0 1px, transparent 1px 3px), radial-gradient(circle at 50% 30%, #2b5f86, #10243a 75%); }
+.cabecalho { display: flex; align-items: center; gap: 8px; flex-shrink: 0; border-bottom: 1px solid #ffffff33; padding-bottom: 3px; }
+.cabecalho span { font-size: 0.75rem; color: #9fd6ff; }
+.cabecalho strong { flex: 1; min-width: 0; font: 700 0.8rem var(--titulo); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cabecalho .ic { width: 16px; height: 16px; color: var(--ouro); }
+.ficha { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.ficha > .sprite { width: 96px; height: 96px; flex-shrink: 0; }
+.ficha p, .recado { margin: 0; text-align: center; font-size: 0.78rem; line-height: 1.3; color: #cfeaff; overflow: hidden; }
+.recado { margin: auto; padding: 0 12px; }
+.lista-visor { flex: 1; min-height: 0; overflow-y: auto; padding-top: 4px; scrollbar-width: thin; scrollbar-color: #ffffff40 transparent; font-size: 0.8rem; }
+.lista-visor > li { display: flex; gap: 8px; align-items: flex-start; padding: 3px 0; }
+.lista-visor > li > b { min-width: 2.2rem; }
+.lista-visor > li.habil { display: block; }
+.habil p { margin: 1px 0 4px; color: #cfeaff; font-size: 0.75rem; }
+.lista-visor.barras > li { display: grid; grid-template-columns: 3.4rem 2rem 1fr; align-items: center; }
+.barras i { height: 9px; background: repeating-linear-gradient(90deg, #7df0a8 0 6px, transparent 6px 8px); }
+.legenda { display: flex; align-items: center; justify-content: space-between; margin-top: 4px; font: 700 0.7rem var(--titulo); }
+.legenda select { min-height: 0; padding: 1px 8px; font-size: 0.75rem; background: #fff; color: #222b3a; border-color: #aab1bd; }
+
+.teclas { display: flex; gap: 4px; flex-shrink: 0; }
+.teclas button { flex: 1; padding: 4px 0; border-radius: 6px; background: #2c3343; color: #c9d2e3; font-size: 0.66rem; font-weight: 800; text-transform: uppercase; box-shadow: 0 3px 0 #151a24; }
+.teclas button[aria-pressed="true"] { background: #4fb6ff; color: #06243f; box-shadow: 0 1px 0 #151a24; translate: 0 2px; }
+.teclas button.modo[aria-pressed="true"] { background: var(--ouro); color: #2b1d05; }
+
+.registro { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 4px; padding: 5px; border-radius: 8px; border: 3px solid var(--sombra); background: #16261c; }
+.registro input { min-height: 0; padding: 3px 10px; border: 0; border-radius: 4px; background: #0d1a12; color: #c9f7cf; }
+.registro ul { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #4c8a5c transparent; }
+.registro li { content-visibility: auto; contain-intrinsic-size: auto 34px; }
+.registro button { display: flex; align-items: center; gap: 7px; width: 100%; height: 34px; padding: 0 6px; border-radius: 4px; color: #c9f7cf; text-align: left; font-size: 0.82rem; }
+.registro button[aria-current] { background: #c9f7cf; color: #10231a; font-weight: 800; }
+.registro .sprite { width: 34px; height: 34px; flex-shrink: 0; transform: scale(1.6); }
+.registro span:not(.sprite) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.registro .ic { width: 14px; height: 14px; }
+
+.aparelho > footer { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+.cruz { display: grid; grid-template: repeat(3, 22px) / repeat(3, 22px); }
+.cruz button, .cruz i { background: #262b36; color: #9aa3b5; font-size: 9px; }
+.cruz .cima { grid-area: 1 / 2; border-radius: 5px 5px 0 0; }
+.cruz .esquerda { grid-area: 2 / 1; border-radius: 5px 0 0 5px; }
+.cruz i { grid-area: 2 / 2; }
+.cruz .direita { grid-area: 2 / 3; border-radius: 0 5px 5px 0; }
+.cruz .baixo { grid-area: 3 / 2; border-radius: 0 0 5px 5px; }
+.cruz button:active { background: #3b4355; color: #fff; }
+.contagem { flex: 1; text-align: center; font-size: 0.75rem; font-weight: 800; color: #ffe3e5; }
+.redondo { width: 38px; height: 38px; border-radius: 50%; background: #2c3343; color: #c9d2e3; font-size: 1rem; box-shadow: 0 3px 0 var(--sombra); }
+.redondo[aria-pressed="true"] { background: var(--ouro); color: #2b1d05; }
+
+.mini-icone { width: 100vw; height: 100vh; display: grid; place-items: center; background: var(--chapa); border: 2px solid color-mix(in oklab, var(--t1) 60%, transparent); cursor: pointer; touch-action: none; }
+.mini-icone .marca { width: 56px; height: 56px; margin: 0; }
+
+/* ---------- Pokémon de mesa: tudo transparente, só o sprite ---------- */
+:root.pet { color-scheme: normal; background: transparent; }
+.pet body, .pet #root { display: block; margin: 0; overflow: hidden; background: transparent; }
+.mesa { position: relative; width: 100vw; height: 100vh; }
+.bichinho { display: grid; place-items: end center; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+.bichinho:focus-visible { outline: none; }
+.bichinho > span { display: block; }
+.bichinho .sprite { width: 96px; height: 96px; margin-bottom: 8px; }
+.bichinho.andando .sprite { animation: passo 0.42s steps(2, jump-none) infinite; }
+.bichinho .salto { animation: salto 0.5s ease-out; }
+.adeus { position: absolute; top: 4px; right: 4px; width: 20px; height: 20px; border-radius: 50%; background: #000a; color: #fff; font-size: 11px; line-height: 1; opacity: 0; }
+.mesa:hover .adeus, .adeus:focus-visible { opacity: 1; }
+
+/* ---------- escolher o Pokémon de mesa ---------- */
+dialog.escolher { width: min(640px, 94vw); }
+.escolher > header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.escolher > header h2 { font-size: 1rem; }
+.escolher .acoes input[type="search"] { flex: 1; min-width: 8rem; }
+.escolher .marcar { margin-right: 0; }
+.capturados { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 6px; max-height: 55vh; overflow-y: auto; }
+.capturados li { content-visibility: auto; contain-intrinsic-size: auto 104px; }
+.capturados button { display: grid; justify-items: center; width: 100%; padding: 4px; border-radius: 14px; font-size: 0.75rem; overflow-wrap: anywhere; }
+.capturados button:hover, .capturados button:focus-visible { background: #ffffff14; }
+.capturados .sprite { width: 72px; height: 72px; }
+.capturados button.shiny { background: #f4c56222; color: var(--ouro); }

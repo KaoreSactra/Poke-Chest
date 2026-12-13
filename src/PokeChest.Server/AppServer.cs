@@ -50,6 +50,7 @@ public static class AppServer
             preferences.Write(settings);
             return Results.NoContent();
         });
+        app.MapGet("/api/owned", () => storage.Owned());
         app.MapGet("/api/vault", () => storage.VaultBoxes());
         app.MapGet("/api/pokemon", (string place, int box, int slot) =>
         {

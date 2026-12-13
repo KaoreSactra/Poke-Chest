@@ -44,7 +44,7 @@ export function Settings({ ref, library, preferences, status, tab, onTab }: Prop
     return save?.game ? `${save.game} · ${save.trainer}` : undefined;
   };
 
-  const toggle = (key: "pokemonMode" | "animations", title: string, hint: string) => (
+  const toggle = (key: "pokemonMode" | "animations" | "closeToTray" | "desktopOnly", title: string, hint: string) => (
     <label className="opcao">
       <span>
         {title}
@@ -80,6 +80,8 @@ export function Settings({ ref, library, preferences, status, tab, onTab }: Prop
         <>
           {toggle("pokemonMode", "Modo Pokémon", "Não vistos em silhueta; vistos e não capturados, sem cor.")}
           {toggle("animations", "Animações", "Habitat, partículas, cartas e movimentos.")}
+          {toggle("desktopOnly", "Mini Pokédex e Pokémon só na área de trabalho", "No Windows. Ficam atrás das outras janelas; desligado, ficam por cima. Vale ao abrir de novo.")}
+          {toggle("closeToTray", "Continuar na bandeja ao fechar", "Só no Windows. O FTP, a Mini Pokédex e o Pokémon de mesa seguem rodando.")}
           {preferences.error && <p role="alert">{preferences.error}</p>}
         </>
       )}

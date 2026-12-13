@@ -77,6 +77,26 @@ public sealed class Storage(SaveLibrary library, string dataFolder)
         }
     }
 
+    /// <summary>
+    /// O que você tem agora, nos saves e no cofre: um de cada espécie e forma, o shiny à parte.
+    /// </summary>
+    public IReadOnlyList<PokemonInfo> Owned()
+    {
+        lock (gate)
+        {
+            return vault.Read()
+                .Select(entry => PokemonInfo.From(entry.ToPkm()))
+                .OfType<PokemonInfo>()
+                .Concat(library.Pokemon())
+                .Where(pokemon => !pokemon.Egg)
+                .DistinctBy(pokemon => (pokemon.Species, pokemon.Form, pokemon.Shiny))
+                .OrderBy(pokemon => pokemon.Species)
+                .ThenBy(pokemon => pokemon.Form)
+                .ThenBy(pokemon => pokemon.Shiny)
+                .ToList();
+        }
+    }
+
     /// <summary>Progresso de todos os saves, contando o que está no cofre como em posse.</summary>
     public Progress Progress()
     {

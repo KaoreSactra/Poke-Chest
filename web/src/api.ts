@@ -58,6 +58,9 @@ export const readProgress = () => get<Progress>("/api/progress");
 
 export const readVault = () => get<Box[]>("/api/vault");
 
+/** O que está nas boxes, no time e no cofre agora, sem repetir (o shiny conta à parte). */
+export const readOwned = () => get<Pokemon[]>("/api/owned");
+
 /** place é "vault" ou o id de um save. */
 export type SlotRef = { place: string; box: number; slot: number };
 
@@ -122,7 +125,7 @@ export async function removeSave(id: string) {
   if (!response.ok) throw new Error(`Falha ao remover (${response.status}).`);
 }
 
-export type Settings = { pokemonMode: boolean; animations: boolean };
+export type Settings = { pokemonMode: boolean; animations: boolean; closeToTray: boolean; desktopOnly: boolean };
 
 export const readSettings = () => get<Settings>("/api/settings");
 

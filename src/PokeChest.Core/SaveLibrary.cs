@@ -63,6 +63,20 @@ public sealed class SaveLibrary(string indexFile)
         }
     }
 
+    /// <summary>O time e as boxes de todos os saves registrados.</summary>
+    internal List<PokemonInfo> Pokemon()
+    {
+        lock (gate)
+        {
+            return ReadPaths()
+                .Select(path => Load(path).Save)
+                .OfType<SaveFile>()
+                .Select(SaveReader.Read)
+                .SelectMany(save => save.Party.Concat(save.Boxes.SelectMany(box => box.Slots).OfType<PokemonInfo>()))
+                .ToList();
+        }
+    }
+
     /// <summary>Os caminhos registrados.</summary>
     public IReadOnlySet<string> Paths()
     {

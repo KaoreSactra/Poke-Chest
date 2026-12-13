@@ -5,6 +5,7 @@ import { ContextMenu, type MenuItem } from "./ContextMenu";
 import { prepareFlight } from "./flight";
 import { PokemonPanel } from "./PokemonPanel";
 import type { Library } from "./useSaves";
+import { desktop, openPet } from "./window";
 
 export function Boxes({ library }: { library: Library }) {
   const { saves, revision, refresh } = library;
@@ -181,6 +182,8 @@ export function Boxes({ library }: { library: Library }) {
     } else if (selection.length) {
       items.push({ label: "Mover para cá", action: () => transfer(selection, at) });
     }
+    if (pokemon && desktop && !pokemon.egg)
+      items.push({ label: "Soltar na área de trabalho", action: () => openPet(pokemon) });
     items.push(
       { label: moveMode ? "Sair do modo mover" : "Ativar modo mover", action: () => toggleMoveMode(!moveMode) },
       {

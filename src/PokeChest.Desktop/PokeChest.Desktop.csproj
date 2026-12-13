@@ -2,11 +2,13 @@
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <AssemblyName>PokeChest</AssemblyName>
+    <ApplicationIcon>assets\app.ico</ApplicationIcon>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Photino.NET" Version="4.0.16" />
     <ProjectReference Include="..\PokeChest.Server\PokeChest.Server.csproj" />
     <!-- Gerado por `npm run build` em web/ -->
     <None Include="wwwroot\**" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="assets\app.ico;assets\app.png" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

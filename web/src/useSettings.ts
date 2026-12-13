@@ -2,11 +2,15 @@ import { useEffect, useState } from "react";
 import { readSettings, writeSettings, type Settings } from "./api";
 
 export function useSettings() {
-  const [settings, setSettings] = useState<Settings>({ pokemonMode: false, animations: true });
+  const [settings, setSettings] = useState<Settings>({ pokemonMode: false, animations: true, closeToTray: true, desktopOnly: true });
   const [error, setError] = useState("");
 
   useEffect(() => {
-    readSettings().then(setSettings, (cause) => setError(String(cause)));
+    const read = () => readSettings().then(setSettings, (cause) => setError(String(cause)));
+    read();
+    // Outra janela do app pode ter mudado uma opção.
+    window.addEventListener("focus", read);
+    return () => window.removeEventListener("focus", read);
   }, []);
 
   useEffect(() => {

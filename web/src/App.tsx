@@ -4,6 +4,7 @@ import { Dex } from "./Dex";
 import { DexPanel } from "./DexPanel";
 import { Gardens } from "./Garden";
 import type { Pick } from "./dexData";
+import { PetPicker } from "./PetPicker";
 import { Settings, type SettingsTab } from "./Settings";
 import { Rail, TitleBar, type Screen } from "./TitleBar";
 import { useSaves } from "./useSaves";
@@ -27,11 +28,14 @@ export function App() {
   const [selected, setSelected] = useState<Pick | null>(null);
   const [game, setGame] = useState("sl");
   const settings = useRef<HTMLDialogElement>(null);
+  const picker = useRef<HTMLDialogElement>(null);
+  // Só monta o seletor (e os sprites dele) enquanto está aberto.
+  const [picking, setPicking] = useState(false);
   const close = useCallback(() => setSelected(null), []);
 
   return (
     <>
-      <Rail screen={screen} onScreen={setScreen} />
+      <Rail screen={screen} onScreen={setScreen} onPet={() => setPicking(true)} />
       <TitleBar
         status={status}
         onSettings={() => settings.current?.showModal()}
@@ -55,6 +59,15 @@ export function App() {
         )}
       </div>
 
+      {picking && (
+        <PetPicker
+          ref={(dialog) => {
+            picker.current = dialog;
+            if (dialog && !dialog.open) dialog.showModal();
+          }}
+          onClose={() => setPicking(false)}
+        />
+      )}
       <Settings
         ref={settings}
         library={library}

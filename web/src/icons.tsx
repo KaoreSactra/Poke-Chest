@@ -5,6 +5,8 @@ import { TYPES } from "./types";
 
 // Duas camadas: o primeiro caminho (claro) e o segundo (cheio).
 const ICONS = {
+  pegada: ["M12 11c4 0 7 4 7 7s-2 4-4 3-4-1-6 0-4 0-4-3 3-7 7-7", "M7 4a2 2.6 0 1 1 0 5.2A2 2.6 0 0 1 7 4m10 0a2 2.6 0 1 1 0 5.2 2 2.6 0 0 1 0-5.2M3 9a1.8 2.3 0 1 1 0 4.6A1.8 2.3 0 0 1 3 9m18 0a1.8 2.3 0 1 1 0 4.6A1.8 2.3 0 0 1 21 9"],
+  mini: ["M3 4h18v12H3z", "M12 11h10v9H12zM2 3h20v7h-2V5H4v10h6v2H2z"],
   jardim: ["M2 19h20v3H2z", "M7 2l5 7h-2.500l3.500 6H8v4H6v-4H1l3.500-6H2zm10 6a4 4 0 0 1 1 7.900V19h-2v-3.100A4 4 0 0 1 17 8"],
   dex: ["M6 2h11a3 3 0 0 1 3 3v14a3 3 0 0 1-3 3H6z", "M4 2h3v20H4a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1M13.5 6a4 4 0 1 1 0 8 4 4 0 0 1 0-8m0 2.2a1.8 1.8 0 1 0 0 3.6 1.8 1.8 0 0 0 0-3.6M10 17h7v2h-7z"],
   boxes: ["M3 3h8v8H3zm10 10h8v8h-8z", "M17 2l5 5-5 5-5-5zM3 13h8v8H3z"],

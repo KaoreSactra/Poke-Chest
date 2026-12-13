@@ -8,11 +8,12 @@ namespace PokeChest.Desktop;
 /// <summary>Atende os pedidos da interface que só a janela pode fazer.</summary>
 internal static class WindowControls
 {
-    private sealed record Message(string Type, double Dx = 0, double Dy = 0, double Scale = 1, int[]? Indexes = null);
+    private sealed record Message(
+        string Type, double Dx = 0, double Dy = 0, double Scale = 1, int[]? Indexes = null, string? Query = null);
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
-    public static void Attach(PhotinoWindow window, SaveLibrary library)
+    public static void Attach(PhotinoWindow window, SaveLibrary library, AppWindows app)
     {
         var origin = Point.Empty;
         var size = Size.Empty;
@@ -30,6 +31,21 @@ internal static class WindowControls
 
             switch (message.Type)
             {
+                case "open-mini":
+                    // Fora do tratamento da mensagem: criar uma WebView dentro dele pode travar.
+                    Task.Run(() => window.Invoke(() =>
+                    {
+                        app.Mini.Show(message.Scale);
+                        app.RevealDesktop();
+                    }));
+                    break;
+                case "open-pet":
+                    Task.Run(() => window.Invoke(() =>
+                    {
+                        app.Pet.Show(message.Scale, message.Query ?? "");
+                        app.RevealDesktop();
+                    }));
+                    break;
                 case "add-save":
                     import.AddFiles();
                     break;
@@ -46,7 +62,7 @@ internal static class WindowControls
                     window.SetMaximized(!window.Maximized);
                     break;
                 case "close":
-                    window.Close();
+                    app.CloseMain();
                     break;
                 case "grab":
                     origin = window.Location;

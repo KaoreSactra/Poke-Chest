@@ -1,13 +1,15 @@
 import type { LinkStatus } from "./api";
 import { Icon, Mark } from "./icons";
-import { drag, ownFrame, send } from "./window";
+import { desktop, drag, ownFrame, send } from "./window";
 
 export type Screen = "dex" | "boxes" | "jardim";
 
 const SCREENS = [["dex", "Pokédex"], ["boxes", "Boxes"], ["jardim", "Jardins"]] as const;
 
 /** Trilho lateral com a marca e a navegação. */
-export function Rail({ screen, onScreen }: { screen: Screen; onScreen: (screen: Screen) => void }) {
+type RailProps = { screen: Screen; onScreen: (screen: Screen) => void; onPet: () => void };
+
+export function Rail({ screen, onScreen, onPet }: RailProps) {
   return (
     <nav className="trilho">
       <Mark />
@@ -17,6 +19,18 @@ export function Rail({ screen, onScreen }: { screen: Screen; onScreen: (screen: 
           {label}
         </button>
       ))}
+      {desktop && (
+        <button className="abrir-mini" onClick={() => send("open-mini")} title="Abrir a Mini Pokédex por cima das outras janelas">
+          <Icon name="mini" />
+          Mini
+        </button>
+      )}
+      {desktop && (
+        <button onClick={onPet} title="Soltar um Pokémon capturado na área de trabalho">
+          <Icon name="pegada" />
+          Mesa
+        </button>
+      )}
     </nav>
   );
 }
