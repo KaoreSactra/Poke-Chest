@@ -66,9 +66,7 @@ internal sealed class PetWindow(PhotinoWindow main, MiniWindow mini, string url,
 
         pet.RegisterWindowCreatedHandler((_, _) =>
         {
-            if (!OperatingSystem.IsWindows()) return;
-            WindowsShell.HideFromTaskbar(pet.WindowHandle);
-            if (onDesktop) WindowsShell.PinToDesktop(pet.WindowHandle);
+            if (OperatingSystem.IsWindows()) WindowsShell.Float(pet.WindowHandle, onDesktop);
         });
         pet.RegisterWindowClosingHandler((_, _) =>
         {

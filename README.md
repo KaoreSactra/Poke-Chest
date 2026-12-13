@@ -1,39 +1,114 @@
-# PokeChest
+<p align="center">
+  <img src="src/PokeChest.Desktop/assets/app.png" width="96" alt="Ícone do PokeChest">
+</p>
 
-Cofre de Pokémon próprio, no estilo do HOME. Usa [PKHeX.Core](https://github.com/kwsch/PKHeX); por isso, se distribuído, é sob GPLv3.
+<h1 align="center">PokeChest</h1>
 
-Hoje: Pokédex nacional com detalhes por jogo, lista de saves de Switch (time e boxes) e filtros, e um cofre para mover Pokémon entre os saves.
+<p align="center">
+  Um cofre de Pokémon no estilo do HOME, que roda no seu computador.<br>
+  Pokédex, boxes, conversão entre os jogos de Switch, saves direto do console e companhia na área de trabalho.
+</p>
 
-**Mover grava no arquivo do save.** Antes de cada gravação, o original é copiado para `PokeChest/backups` na pasta de dados do usuário (no Windows, `%APPDATA%`). O cofre fica em `PokeChest/vault.json`.
+![Pokédex com o painel de um Pokémon aberto](docs/prints/pokedex.png)
 
-## Rodar (Windows, Linux, macOS)
+## O que faz
+
+### Pokédex
+
+- Pokédex nacional, com formas regionais e mega, e filtros por geração, tipo e situação (vistos, capturados, em posse) somando todos os saves.
+- Painel com habitat animado, descrição, habilidades, atributos, relações de tipo, golpes, evolução e onde encontrar, por versão do jogo.
+- **Modo Pokémon:** não vistos aparecem como vulto; vistos e não capturados, sem cor.
+
+### Boxes e cofre
+
+![Boxes do save ao lado do cofre](docs/prints/boxes.png)
+
+- Lê saves de Let's Go, Sword/Shield, Brilliant Diamond/Shining Pearl, Legends: Arceus, Scarlet/Violet e Legends: Z-A, soltos ou dentro do `.zip` do JKSV.
+- Move entre os saves e o cofre, um ou vários de uma vez, **convertendo entre os jogos**.
+- Mostra shiny, Gigantamax, Alpha e os dados de cada exemplar.
+
+### Jardins
+
+![Jardim de uma box do cofre à noite](docs/prints/jardins.png)
+
+- Cada box tem o seu jardim, em pixel art: prado, praia, bosque ou neve.
+- O céu segue o horário do computador, e os Pokémon passeiam por ali.
+
+### Na área de trabalho
+
+<img src="docs/prints/mini.png" width="280" align="right" alt="Mini Pokédex">
+
+- **Mini Pokédex:** um aparelho com os seus vistos e capturados.
+- **Pokémon de mesa:** um dos seus anda sobre a barra de tarefas; clicar abre a mini.
+- **Bandeja:** fechar a janela mantém o app em segundo plano, e ele pode iniciar com o Windows.
+
+### Console
+
+- Baixa o backup mais novo de cada jogo por FTP, em segundo plano, com filtro por curinga ou expressão regular.
+- Depois de mover, envia um arquivo novo ao console, com o nome que você escolher.
+- Se o save mudou no console e no app, nada é sobrescrito sem você escolher.
+
+<br clear="right">
+
+## Antes de usar
+
+- **Mover grava no arquivo do save.** O original é copiado antes para `PokeChest/backups`. Comece testando com cópias.
+- **Restaure no console antes de jogar.** O envio por FTP só coloca o arquivo lá; a restauração é pelo JKSV.
+- Pokémon convertidos podem não passar numa checagem de legalidade. Não use em troca ou batalha online.
+- A senha do FTP fica em texto puro em `consoles.json`.
+
+## Rodar
 
 Precisa do SDK do .NET 10 e do Node.
 
-```
+```bash
 cd web
 npm install
-npm run sprites
-npm run data
+npm run sprites   # sprites e ícones (alguns milhares de arquivos)
+npm run data      # textos e dados dos golpes
 npm run build
 cd ..
 dotnet run --project src/PokeChest.Desktop
 ```
 
-- Linux: a janela usa o WebKitGTK (ex.: pacotes `libwebkit2gtk-4.1-0` e `libnotify4` no Ubuntu).
-- Windows: usa o WebView2, que já vem no Windows 11.
+- **Windows:** usa o WebView2, que já vem no Windows 11.
+- **Linux:** usa o WebKitGTK (no Ubuntu, `libwebkit2gtk-4.1-0` e `libnotify4`).
+- Linux e macOS compilam, mas **não foram testados**. Bandeja, iniciar com o sistema e "só na área de trabalho" existem apenas no Windows.
 
 ## Gerar o executável
 
-```
+```bash
 dotnet publish src/PokeChest.Desktop -c Release -r win-x64 --self-contained -o publish/win-x64
 ```
 
-Troque `win-x64` por `linux-x64`, `osx-arm64` ou `osx-x64`.
+Troque `win-x64` por `linux-x64`, `osx-arm64` ou `osx-x64`. Se o app estiver na bandeja, use **Sair** antes de compilar.
 
-## Pastas
+## Onde ficam os dados
 
-- `src/PokeChest.Core`: leitura de saves com PKHeX.
-- `src/PokeChest.Server`: API e arquivos da interface; só atende a própria máquina.
-- `src/PokeChest.Desktop`: janela (Photino).
+Na pasta `PokeChest` dos dados do usuário (no Windows, `%APPDATA%\PokeChest`):
+
+| Arquivo | Conteúdo |
+|---|---|
+| `vault.json` | o cofre |
+| `saves.json` | os caminhos dos saves registrados |
+| `backups/` | cópias dos saves antes de cada gravação |
+| `originals/` | Pokémon como eram antes de uma conversão |
+| `consoles.json` | consoles e o que sincronizar |
+| `console/` | saves baixados por FTP |
+
+## Pastas do código
+
+- `src/PokeChest.Core`: saves, cofre, conversão e FTP.
+- `src/PokeChest.Server`: API local, que só atende a própria máquina.
+- `src/PokeChest.Desktop`: janelas, bandeja e integração com o Windows.
 - `web`: interface em React.
+- `pixel-art`: o script que desenha os cenários dos jardins.
+
+## Créditos e licença
+
+- [PKHeX](https://github.com/kwsch/PKHeX), que lê e grava os saves (GPLv3). Por isso, o PokeChest é distribuído sob a [GPLv3](LICENSE).
+- O cliente FTP veio de um fork do [PKVault](https://github.com/Chnapy/PKVault) (GPLv3).
+- Sprites e dados da [PokeAPI](https://github.com/PokeAPI); símbolo de Gigantamax do [PokeSprite](https://github.com/msikma/pokesprite). Eles são baixados por você e não ficam no repositório.
+- Janelas com [Photino](https://www.tryphotino.io).
+
+Projeto de fã, sem vínculo com a Nintendo, a Game Freak ou a The Pokémon Company. Pokémon e suas artes pertencem aos respectivos donos.

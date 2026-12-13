@@ -50,9 +50,7 @@ internal sealed class MiniWindow(PhotinoWindow main, string url, string icon, Ac
 
         mini.RegisterWindowCreatedHandler((_, _) =>
         {
-            if (!OperatingSystem.IsWindows()) return;
-            WindowsShell.HideFromTaskbar(mini.WindowHandle);
-            if (onDesktop) WindowsShell.PinToDesktop(mini.WindowHandle);
+            if (OperatingSystem.IsWindows()) WindowsShell.Float(mini.WindowHandle, onDesktop);
         });
         mini.RegisterWindowClosingHandler((_, _) =>
         {
