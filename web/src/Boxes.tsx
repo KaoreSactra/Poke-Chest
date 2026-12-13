@@ -50,11 +50,15 @@ export function Boxes({ library }: { library: Library }) {
   const current = saves.find((item) => item.id === chosen) ?? saves[0];
   const id = current?.game ? current.id : undefined;
 
+  // Trocar de save desfaz a seleção; só reler não (a janela relê ao ganhar foco, no meio de um clique).
   useEffect(() => {
-    let active = true;
     setSelection([]);
     setMenu(null);
     setMember(null);
+  }, [id]);
+
+  useEffect(() => {
+    let active = true;
     readVault().then(
       (boxes) => active && setVault(boxes),
       (cause) => active && setError(String(cause)),
@@ -72,6 +76,17 @@ export function Boxes({ library }: { library: Library }) {
 
   // Nunca mostrar as boxes de um save enquanto outro é carregado.
   const shown = save && save.id === id ? save : null;
+
+  // Depois de reler, fica selecionado só o que continua no mesmo lugar.
+  useEffect(() => {
+    setSelection((items) => {
+      const kept = items.filter((item) => {
+        const boxes = item.place === "vault" ? vault : shown?.id === item.place ? shown.boxes : [];
+        return boxes[item.box]?.slots[item.slot]?.hash === item.pokemon.hash;
+      });
+      return kept.length === items.length ? items : kept;
+    });
+  }, [vault, save]);
 
   /** Faz um movimento (um ou vários), com o voo e a releitura depois. */
   async function run(operation: () => Promise<string>) {
