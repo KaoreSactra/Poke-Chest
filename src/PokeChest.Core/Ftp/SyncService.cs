@@ -14,7 +14,7 @@ public sealed class SyncService : IDisposable
 {
     private enum Keep { Automatic, Console, App }
 
-    private const string UploadPrefix = "PokeChest - ";
+    public const string DefaultUploadName = "PokeChest - {data}_{hora}.zip";
 
     private readonly string dataFolder;
     private readonly string file;
@@ -106,28 +106,54 @@ public sealed class SyncService : IDisposable
         Change(data => data.Consoles.RemoveAll(item => item.Id == id));
     }
 
-    public void AddLink(string consoleId, string folder, bool sendBack)
+    public void AddLink(string consoleId, string folder, bool sendBack, string pattern, string uploadName)
     {
         var path = "/" + folder.Replace('\\', '/').Trim('/');
-        var link = new ConsoleLink(Guid.NewGuid().ToString("N")[..12], consoleId, path, sendBack);
+        var link = Checked(new ConsoleLink(Guid.NewGuid().ToString("N")[..12], consoleId, path, sendBack, pattern, uploadName));
         Change(data =>
         {
             if (data.Consoles.All(item => item.Id != consoleId)) throw new MoveException("Console não encontrado.");
-            if (data.Links.Any(item => item.ConsoleId == consoleId && item.Folder == path))
-                throw new MoveException("Essa pasta já está sendo acompanhada.");
+            if (data.Links.Any(item => item.ConsoleId == consoleId && item.Folder == path && item.Pattern == link.Pattern))
+                throw new MoveException("Essa pasta já está sendo acompanhada com esse filtro.");
             data.Links.Add(link);
         });
         Request(link.Id);
     }
 
-    public void SetSendBack(string id, bool sendBack)
+    public void UpdateLink(string id, bool sendBack, string pattern, string uploadName)
     {
         Change(data =>
         {
             var index = data.Links.FindIndex(link => link.Id == id);
-            if (index >= 0) data.Links[index] = data.Links[index] with { SendBack = sendBack };
+            if (index < 0) throw new MoveException("Vínculo não encontrado.");
+            data.Links[index] = Checked(data.Links[index] with { SendBack = sendBack, Pattern = pattern, UploadName = uploadName });
         });
         Request(id);
+    }
+
+    private static ConsoleLink Checked(ConsoleLink link)
+    {
+        var name = link.UploadName.Trim();
+        if (name.Any(char.IsControl) || name.IndexOfAny(['/', '\\']) >= 0)
+            throw new MoveException("O nome de envio não pode ter barras.");
+        var checkedLink = link with { Pattern = link.Pattern.Trim(), UploadName = name };
+        _ = Matcher(checkedLink.Pattern);
+        return checkedLink;
+    }
+
+    private static Func<string, bool> Matcher(string pattern)
+    {
+        if (pattern.Length == 0)
+            return name => SaveContainer.IsZip(name) || SaveContainer.SaveNames.Contains(name, StringComparer.OrdinalIgnoreCase);
+        try
+        {
+            var regex = FtpClient.PatternToRegex(pattern);
+            return name => regex.IsMatch(name);
+        }
+        catch (ArgumentException)
+        {
+            throw new MoveException("Filtro inválido: confira a expressão regular.");
+        }
     }
 
     /// <summary>Para de acompanhar. O arquivo baixado fica no disco, só sai da lista de saves.</summary>
@@ -150,7 +176,18 @@ public sealed class SyncService : IDisposable
     public void Resolve(string linkId, bool keepConsole) =>
         queue.Writer.TryWrite((linkId, keepConsole ? Keep.Console : Keep.App));
 
-    public async Task<IReadOnlyList<RemoteEntry>> Browse(string consoleId, string folder)
+    public Task<IReadOnlyList<RemoteEntry>> Browse(string consoleId, string folder) =>
+        Ask<IReadOnlyList<RemoteEntry>>(consoleId, folder, async client => await client.ListEntries(folder));
+
+    /// <summary>Os arquivos que o filtro aceita, do mais novo ao mais antigo: o primeiro é o que será baixado.</summary>
+    public Task<IReadOnlyList<RemoteFile>> Preview(string consoleId, string folder, string pattern)
+    {
+        var matches = Matcher(pattern.Trim());
+        return Ask<IReadOnlyList<RemoteFile>>(consoleId, folder, async client => await Matching(client, folder, matches));
+    }
+
+    /// <summary>Uma consulta pedida pela tela, na vez dela na única conexão.</summary>
+    private async Task<T> Ask<T>(string consoleId, string folder, Func<FtpClient, Task<T>> query)
     {
         var console = Read().Consoles.FirstOrDefault(item => item.Id == consoleId)
             ?? throw new MoveException("Console não encontrado.");
@@ -161,7 +198,7 @@ public sealed class SyncService : IDisposable
         try
         {
             await using var client = await FtpClient.Connect(console);
-            return await client.ListEntries(folder);
+            return await query(client);
         }
         catch (Exception error) when (IsNetwork(error))
         {
@@ -255,14 +292,16 @@ public sealed class SyncService : IDisposable
         Report(id, "trabalhando", $"Conectando a {console.Name}…");
         await using var client = await FtpClient.Connect(console);
 
-        var newest = await Newest(client, link.Folder)
-            ?? throw new MoveException($"Nenhum save (.zip ou main) em {link.Folder}.");
+        var newest = (await Matching(client, link.Folder, Matcher(link.Pattern))).FirstOrDefault()
+            ?? throw new MoveException($"Nenhum arquivo em {link.Folder} passa no filtro.");
         var local = state is not null && File.Exists(state.LocalFile)
             ? storage.Exclusive(() => File.ReadAllBytes(state.LocalFile))
             : null;
         var changedHere = local is not null && Hash(local) != state!.LocalHash;
+        // Um arquivo mais antigo que o já visto (o novo foi apagado) não conta como novidade.
         var changedThere = state is null || local is null
-            || newest.Name != state.RemoteName || newest.Date != state.RemoteDate;
+            || ((newest.Name != state.RemoteName || newest.Date != state.RemoteDate)
+                && !(newest.Date < state.RemoteDate));
 
         if (keep == Keep.Automatic && changedHere && changedThere)
         {
@@ -280,24 +319,22 @@ public sealed class SyncService : IDisposable
             Report(id, "ok", "Em dia.");
     }
 
-    private sealed record Remote(string Name, DateTime? Date);
-
-    /// <summary>O arquivo mais novo da pasta: um backup .zip do JKSV ou o save solto.</summary>
-    private static async Task<Remote?> Newest(FtpClient client, string folder)
+    /// <summary>Do mais novo ao mais antigo, pela data do arquivo no console.</summary>
+    private static async Task<List<RemoteFile>> Matching(FtpClient client, string folder, Func<string, bool> matches)
     {
-        var names = (await client.ListFileNames(folder))
-            .Where(name => SaveContainer.IsZip(name) || SaveContainer.SaveNames.Contains(name, StringComparer.OrdinalIgnoreCase))
-            .ToList();
         // Sem data no servidor, o nome do JKSV (que leva data e hora) serve de ordem.
-        var recent = names.OrderByDescending(name => name, StringComparer.OrdinalIgnoreCase).Take(20);
-        var dated = new List<Remote>();
-        foreach (var name in recent)
-            dated.Add(new Remote(name, await client.GetModifiedDate(folder, name)));
+        var names = (await client.ListFileNames(folder))
+            .Where(matches)
+            .OrderByDescending(name => name, StringComparer.OrdinalIgnoreCase)
+            .Take(60);
+        var dated = new List<RemoteFile>();
+        foreach (var name in names)
+            dated.Add(new RemoteFile(name, await client.GetModifiedDate(folder, name)));
 
-        return dated.OrderByDescending(item => item.Date ?? DateTime.MinValue).FirstOrDefault();
+        return dated.OrderByDescending(item => item.Date ?? DateTime.MinValue).ToList();
     }
 
-    private async Task Download(FtpClient client, ConsoleLink link, LinkState? state, Remote remote, byte[]? local)
+    private async Task Download(FtpClient client, ConsoleLink link, LinkState? state, RemoteFile remote, byte[]? local)
     {
         Report(link.Id, "trabalhando", $"Baixando {remote.Name}…");
         var content = await client.Download(link.Folder, remote.Name);
@@ -328,16 +365,31 @@ public sealed class SyncService : IDisposable
 
     private async Task Upload(FtpClient client, ConsoleLink link, LinkState state, byte[] content)
     {
-        // Um backup .zip entra com nome novo, sem apagar os do console: é só restaurar pelo JKSV.
-        var name = SaveContainer.IsZip(state.LocalFile)
-            ? $"{UploadPrefix}{DateTime.Now:yyyy-MM-dd_HH-mm-ss}.zip"
-            : state.RemoteName;
+        var name = UploadNameFor(link, state);
         Report(link.Id, "trabalhando", $"Enviando {name}…");
         await client.Upload(link.Folder, name, content);
-        var date = await client.GetModifiedDate(link.Folder, name);
 
-        Change(data => data.States[link.Id] = state with { RemoteName = name, RemoteDate = date, LocalHash = Hash(content) });
+        // Fica registrado o que o filtro vê como mais novo agora: o envio pode não passar nele,
+        // e nesse caso um backup antigo não pode parecer novidade.
+        var newest = (await Matching(client, link.Folder, Matcher(link.Pattern))).FirstOrDefault();
+        Change(data => data.States[link.Id] = state with
+        {
+            RemoteName = newest?.Name ?? name,
+            RemoteDate = newest?.Date,
+            LocalHash = Hash(content),
+        });
         Report(link.Id, "ok", $"Enviado: {name}. Restaure no console pelo JKSV.");
+    }
+
+    private static string UploadNameFor(ConsoleLink link, LinkState state)
+    {
+        var zip = SaveContainer.IsZip(state.LocalFile);
+        // Save solto, sem nome escolhido: volta com o mesmo nome. Um .zip ganha nome novo, sem apagar os outros.
+        var template = link.UploadName.Length > 0 ? link.UploadName : zip ? DefaultUploadName : state.RemoteName;
+        var name = template
+            .Replace("{data}", DateTime.Now.ToString("yyyy-MM-dd"))
+            .Replace("{hora}", DateTime.Now.ToString("HH-mm-ss"));
+        return zip && !SaveContainer.IsZip(name) ? name + ".zip" : name;
     }
 
     private void Report(string id, string kind, string message)

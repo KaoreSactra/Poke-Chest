@@ -6,7 +6,13 @@ public sealed record ConsoleInfo(
 
 /// <summary>Um jogo de um console: a pasta remota acompanhada.</summary>
 /// <param name="SendBack">Enviar ao console depois que o app gravar no save.</param>
-public sealed record ConsoleLink(string Id, string ConsoleId, string Folder, bool SendBack);
+/// <param name="Pattern">Quais arquivos puxar: curingas * e ?, ou regex entre barras. Vazio: .zip e saves soltos.</param>
+/// <param name="UploadName">Nome do arquivo enviado; aceita {data} e {hora}. Vazio: o padrão do app.</param>
+public sealed record ConsoleLink(
+    string Id, string ConsoleId, string Folder, bool SendBack, string Pattern = "", string UploadName = "");
+
+/// <summary>Um arquivo que o filtro aceita, para a prévia.</summary>
+public sealed record RemoteFile(string Name, DateTime? Date);
 
 /// <summary>O que foi visto na última sincronização que deu certo.</summary>
 /// <param name="RemoteName">Arquivo remoto que o local representa.</param>

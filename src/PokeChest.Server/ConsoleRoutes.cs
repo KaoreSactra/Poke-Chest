@@ -7,9 +7,7 @@ namespace PokeChest.Server;
 
 internal static class ConsoleRoutes
 {
-    private sealed record LinkRequest(string Folder, bool SendBack);
-
-    private sealed record SendBackRequest(bool SendBack);
+    private sealed record LinkRequest(string Folder, bool SendBack, string Pattern = "", string UploadName = "");
 
     private sealed record ResolveRequest(bool KeepConsole);
 
@@ -43,6 +41,8 @@ internal static class ConsoleRoutes
                     link.ConsoleId,
                     link.Folder,
                     link.SendBack,
+                    link.Pattern,
+                    link.UploadName,
                     saveId = data.States.TryGetValue(link.Id, out var state) ? SaveLibrary.IdOf(state.LocalFile) : null,
                 }),
             };
@@ -61,9 +61,21 @@ internal static class ConsoleRoutes
                 return Results.BadRequest(new { error = error.Message });
             }
         });
+        app.MapGet("/api/consoles/{id}/preview", async (string id, string folder, string? pattern) =>
+        {
+            try
+            {
+                return Results.Ok(await sync.Preview(id, folder, pattern ?? ""));
+            }
+            catch (MoveException error)
+            {
+                return Results.BadRequest(new { error = error.Message });
+            }
+        });
         app.MapPost("/api/consoles/{id}/links", (string id, LinkRequest link) =>
-            Run(() => sync.AddLink(id, link.Folder, link.SendBack)));
-        app.MapPut("/api/links/{id}", (string id, SendBackRequest body) => Run(() => sync.SetSendBack(id, body.SendBack)));
+            Run(() => sync.AddLink(id, link.Folder, link.SendBack, link.Pattern, link.UploadName)));
+        app.MapPut("/api/links/{id}", (string id, LinkRequest body) =>
+            Run(() => sync.UpdateLink(id, body.SendBack, body.Pattern, body.UploadName)));
         app.MapDelete("/api/links/{id}", (string id) => Run(() => sync.RemoveLink(id)));
         app.MapPost("/api/links/{id}/sync", (string id) => Run(() => sync.Request(id)));
         app.MapPost("/api/links/{id}/resolve", (string id, ResolveRequest body) =>

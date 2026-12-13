@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from "react";
+import { LinkForm } from "./LinkForm";
 import {
-  addLink, browseConsole, removeConsole, removeLink, resolveLink, saveConsole, setSendBack, syncLink,
-  type ConsoleInfo, type ConsoleLink, type LinkStatus, type RemoteEntry,
+  addLink, browseConsole, removeConsole, removeLink, resolveLink, saveConsole, syncLink, updateLink,
+  type ConsoleInfo, type ConsoleLink, type LinkOptions, type LinkStatus, type RemoteEntry,
 } from "./api";
 
 type Props = {
@@ -17,6 +18,7 @@ const EMPTY = { id: "", name: "", host: "", port: 5000, user: "", intervalMinute
 export function ConsoleSettings({ consoles, links, status, saveName, reload }: Props) {
   const [form, setForm] = useState<typeof EMPTY | null>(null);
   const [error, setError] = useState("");
+  const [editing, setEditing] = useState("");
 
   async function run(action: () => Promise<void>) {
     setError("");
@@ -78,7 +80,10 @@ export function ConsoleSettings({ consoles, links, status, saveName, reload }: P
                 return (
                   <li key={link.id} className="vinculo">
                     <strong>{saveName(link.saveId) ?? link.folder}</strong>
-                    <small>{link.folder}</small>
+                    <small>
+                      {link.folder} · {link.pattern ? `filtro ${link.pattern}` : "o .zip mais novo"}
+                      {link.sendBack && ` · envia como ${link.uploadName || "PokeChest - {data}_{hora}.zip"}`}
+                    </small>
                     <p className={`situacao ${current?.kind ?? ""}`}>{current?.message ?? "Aguardando…"}</p>
                     {current?.kind === "conflito" && (
                       <div className="acoes">
@@ -87,18 +92,32 @@ export function ConsoleSettings({ consoles, links, status, saveName, reload }: P
                       </div>
                     )}
                     <div className="acoes">
-                      <label className="marcar">
-                        <input type="checkbox" checked={link.sendBack} onChange={(event) => run(() => setSendBack(link.id, event.target.checked))} />
-                        Enviar de volta após mover
-                      </label>
+                      <button className="discreto" onClick={() => setEditing(editing === link.id ? "" : link.id)}>
+                        Filtro e envio
+                      </button>
                       <button className="discreto" onClick={() => run(() => syncLink(link.id))}>Sincronizar</button>
                       <button className="discreto" onClick={() => run(() => removeLink(link.id))}>Parar</button>
                     </div>
+                    {editing === link.id && (
+                      <LinkForm
+                        consoleId={console.id}
+                        folder={link.folder}
+                        initial={link}
+                        action="Salvar"
+                        onCancel={() => setEditing("")}
+                        onSubmit={(options) =>
+                          run(async () => {
+                            await updateLink(link.id, link.folder, options);
+                            setEditing("");
+                          })
+                        }
+                      />
+                    )}
                   </li>
                 );
               })}
           </ul>
-          <FolderPicker console={console} onPick={(folder) => run(() => addLink(console.id, folder, true))} />
+          <FolderPicker console={console} onPick={(folder, options) => run(() => addLink(console.id, folder, options))} />
         </section>
       ))}
 
@@ -126,11 +145,12 @@ export function ConsoleSettings({ consoles, links, status, saveName, reload }: P
 }
 
 /** Navega pelas pastas do console até a do jogo. Também serve para testar a conexão. */
-function FolderPicker({ console, onPick }: { console: ConsoleInfo; onPick: (folder: string) => void }) {
+function FolderPicker({ console, onPick }: { console: ConsoleInfo; onPick: (folder: string, options: LinkOptions) => void }) {
   const [folder, setFolder] = useState<string | null>(null);
   const [entries, setEntries] = useState<RemoteEntry[]>([]);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
+  const [chosen, setChosen] = useState("");
 
   async function open(path: string) {
     setBusy(true);
@@ -163,7 +183,28 @@ function FolderPicker({ console, onPick }: { console: ConsoleInfo; onPick: (fold
     );
 
   const join = (name: string) => `${folder === "/" ? "" : folder}/${name}`;
-  const files = entries.filter((entry) => !entry.folder).length;
+  const close = () => {
+    setChosen("");
+    setFolder(null);
+  };
+
+  if (chosen)
+    return (
+      <div className="pastas">
+        <strong>{chosen}</strong>
+        <LinkForm
+          consoleId={console.id}
+          folder={chosen}
+          initial={{ sendBack: true, pattern: "", uploadName: "" }}
+          action="Acompanhar esta pasta"
+          onCancel={close}
+          onSubmit={(options) => {
+            onPick(chosen, options);
+            close();
+          }}
+        />
+      </div>
+    );
 
   return (
     <div className="pastas">
@@ -184,17 +225,10 @@ function FolderPicker({ console, onPick }: { console: ConsoleInfo; onPick: (fold
           ))}
       </ul>
       <div className="acoes">
-        <button
-          className="botao"
-          disabled={busy || folder === "/"}
-          onClick={() => {
-            onPick(folder);
-            setFolder(null);
-          }}
-        >
-          Usar esta pasta ({files} arquivos)
+        <button className="botao" disabled={busy || folder === "/"} onClick={() => setChosen(folder)}>
+          Usar esta pasta
         </button>
-        <button className="discreto" onClick={() => setFolder(null)}>Cancelar</button>
+        <button className="discreto" onClick={close}>Cancelar</button>
       </div>
     </div>
   );

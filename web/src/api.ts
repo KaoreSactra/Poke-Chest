@@ -147,7 +147,17 @@ export type ConsoleInfo = {
   hasPassword: boolean;
 };
 
-export type ConsoleLink = { id: string; consoleId: string; folder: string; sendBack: boolean; saveId: string | null };
+export type LinkOptions = {
+  sendBack: boolean;
+  /** Curingas * e ?, ou regex entre barras; vazio aceita .zip e saves soltos. */
+  pattern: string;
+  /** Aceita {data} e {hora}; vazio usa o padrão do app. */
+  uploadName: string;
+};
+
+export type ConsoleLink = LinkOptions & { id: string; consoleId: string; folder: string; saveId: string | null };
+
+export type RemoteFile = { name: string; date: string | null };
 
 export type LinkStatus = { id: string; kind: "ok" | "trabalhando" | "pendente" | "conflito" | "erro"; message: string; at: string };
 
@@ -172,9 +182,18 @@ async function call(method: string, url: string, body?: unknown) {
 export const saveConsole = (console: Omit<ConsoleInfo, "hasPassword"> & { password: string }) =>
   call("PUT", "/api/consoles", console);
 export const removeConsole = (id: string) => call("DELETE", `/api/consoles/${id}`);
-export const addLink = (consoleId: string, folder: string, sendBack: boolean) =>
-  call("POST", `/api/consoles/${consoleId}/links`, { folder, sendBack });
-export const setSendBack = (id: string, sendBack: boolean) => call("PUT", `/api/links/${id}`, { sendBack });
+export const addLink = (consoleId: string, folder: string, options: LinkOptions) =>
+  call("POST", `/api/consoles/${consoleId}/links`, { folder, ...options });
+export const updateLink = (id: string, folder: string, options: LinkOptions) =>
+  call("PUT", `/api/links/${id}`, { folder, ...options });
+
+export async function previewFolder(id: string, folder: string, pattern: string): Promise<RemoteFile[]> {
+  const query = new URLSearchParams({ folder, pattern });
+  const response = await fetch(`/api/consoles/${id}/preview?${query}`);
+  const body = await response.json().catch(() => null);
+  if (!response.ok) throw new Error(body?.error ?? `Falha (${response.status}).`);
+  return body as RemoteFile[];
+}
 export const removeLink = (id: string) => call("DELETE", `/api/links/${id}`);
 export const syncLink = (id: string) => call("POST", `/api/links/${id}/sync`);
 export const resolveLink = (id: string, keepConsole: boolean) => call("POST", `/api/links/${id}/resolve`, { keepConsole });
