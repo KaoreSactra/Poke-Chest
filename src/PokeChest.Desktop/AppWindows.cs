@@ -15,15 +15,23 @@ internal sealed class AppWindows : IDisposable
     private TrayIcon? tray;
     private bool quitting;
 
-    public AppWindows(PhotinoWindow main, Preferences preferences, string url, string icon, EventWaitHandle? wake)
+    public AppWindows(
+        PhotinoWindow main, Preferences preferences, string url, string icon, EventWaitHandle? wake,
+        DesktopState state, bool background)
     {
         this.main = main;
         this.preferences = preferences;
-        Mini = new MiniWindow(main, url, icon, Open, () => DesktopOnly);
-        Pet = new PetWindow(main, Mini, url, icon, () => DesktopOnly);
+        Mini = new MiniWindow(main, url, icon, Open, () => DesktopOnly, state);
+        Pet = new PetWindow(main, Mini, url, icon, () => DesktopOnly, state);
 
         // A bandeja só existe depois que a janela principal foi criada.
-        main.RegisterWindowCreatedHandler((_, _) => CreateTray(icon));
+        main.RegisterWindowCreatedHandler((_, _) =>
+        {
+            CreateTray(icon);
+            // Iniciado com o Windows: fica só na bandeja (sem ícone lá, a janela precisa ficar).
+            if (background && OperatingSystem.IsWindows() && tray?.Visible == true) HideMain();
+            Restore(state.Read());
+        });
         main.RegisterWindowClosingHandler((_, _) =>
         {
             if (!HidesOnClose) return false;
@@ -75,6 +83,18 @@ internal sealed class AppWindows : IDisposable
         if (OperatingSystem.IsWindows()) WindowsShell.ShowAndFocus(main.WindowHandle);
         else main.SetMinimized(false);
     });
+
+    /// <summary>Reabre o que estava solto. Depois da janela principal pronta, para não criar uma dentro da outra.</summary>
+    private void Restore(DesktopState.Open open)
+    {
+        if (!open.Mini && open.Pet is null) return;
+        Task.Delay(TimeSpan.FromSeconds(1.5)).ContinueWith(_ => OnMain(() =>
+        {
+            var scale = OperatingSystem.IsWindows() ? WindowsShell.GetDpiForWindow(main.WindowHandle) / 96.0 : 1;
+            if (open.Mini) Mini.Show(scale);
+            if (open.Pet is not null) Pet.Show(scale, open.Pet);
+        }));
+    }
 
     private void OnMain(Action action)
     {

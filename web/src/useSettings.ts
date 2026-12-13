@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { readSettings, writeSettings, type Settings } from "./api";
 
 export function useSettings() {
-  const [settings, setSettings] = useState<Settings>({ pokemonMode: false, animations: true, closeToTray: true, desktopOnly: true });
+  const [settings, setSettings] = useState<Settings>({ pokemonMode: false, animations: true, closeToTray: true, desktopOnly: true, startWithSystem: false });
   const [error, setError] = useState("");
 
   useEffect(() => {

@@ -8,7 +8,7 @@ namespace PokeChest.Desktop;
 /// Pokémon de mesa: uma janela transparente, sempre por cima, que anda sobre a barra de tarefas.
 /// O movimento é feito aqui (a janela inteira se desloca); a interface só desenha.
 /// </summary>
-internal sealed class PetWindow(PhotinoWindow main, MiniWindow mini, string url, string icon, Func<bool> desktopOnly)
+internal sealed class PetWindow(PhotinoWindow main, MiniWindow mini, string url, string icon, Func<bool> desktopOnly, DesktopState state)
 {
     private sealed record Message(string Type, double Dx = 0, double Dy = 0, double Scale = 1);
 
@@ -40,6 +40,7 @@ internal sealed class PetWindow(PhotinoWindow main, MiniWindow mini, string url,
     {
         window?.Close();
         lastQuery = query;
+        state.Write(open => open with { Pet = query });
 
         factor = OperatingSystem.IsWindows() ? scale : 1;
         var side = Px(Side);
@@ -85,8 +86,14 @@ internal sealed class PetWindow(PhotinoWindow main, MiniWindow mini, string url,
 
     public void Toggle(double scale)
     {
-        if (window is not null) window.Close();
+        if (window is not null) Dismiss(window);
         else Show(scale, lastQuery);
+    }
+
+    private void Dismiss(PhotinoWindow pet)
+    {
+        state.Write(open => open with { Pet = null });
+        pet.Close();
     }
 
     private int Px(double css) => (int)Math.Round(css * factor);
@@ -109,7 +116,7 @@ internal sealed class PetWindow(PhotinoWindow main, MiniWindow mini, string url,
         switch (message.Type)
         {
             case "close":
-                pet.Close();
+                Dismiss(pet);
                 break;
             case "open-mini":
                 Task.Run(() => main.Invoke(() => mini.Show(message.Scale)));

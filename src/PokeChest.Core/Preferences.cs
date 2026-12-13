@@ -2,7 +2,7 @@ using System.Text.Json;
 
 namespace PokeChest.Core;
 
-public sealed record Settings(bool PokemonMode = false, bool Animations = true, bool CloseToTray = true, bool DesktopOnly = true);
+public sealed record Settings(bool PokemonMode = false, bool Animations = true, bool CloseToTray = true, bool DesktopOnly = true, bool StartWithSystem = false);
 
 /// <summary>
 /// Preferências num arquivo. Não dá para usar o armazenamento do navegador:
@@ -11,6 +11,8 @@ public sealed record Settings(bool PokemonMode = false, bool Animations = true, 
 public sealed class Preferences(string file)
 {
     private readonly Lock gate = new();
+
+    public event Action<Settings>? Changed;
 
     public Settings Read()
     {
@@ -25,5 +27,6 @@ public sealed class Preferences(string file)
     public void Write(Settings settings)
     {
         lock (gate) Files.Replace(file, JsonSerializer.SerializeToUtf8Bytes(settings));
+        Changed?.Invoke(settings);
     }
 }

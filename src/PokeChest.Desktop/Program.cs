@@ -12,8 +12,9 @@ internal static class Program
 
     // Main síncrono: a janela precisa ficar na thread principal (Windows e macOS).
     [STAThread]
-    private static void Main()
+    private static void Main(string[] args)
     {
+        var background = args.Contains("--segundo-plano");
         // Uma instância só: com o app na bandeja, abrir de novo apenas traz a janela de volta.
         using var mutex = new Mutex(true, InstanceName, out var first);
         using var wake = OperatingSystem.IsWindows()
@@ -21,7 +22,8 @@ internal static class Program
             : null;
         if (!first && wake is not null)
         {
-            wake.Set();
+            // Aberto pelo Windows com o app já rodando: não traz a janela.
+            if (!background) wake.Set();
             return;
         }
 
@@ -33,6 +35,15 @@ internal static class Program
         var storage = new Storage(library, data);
         var preferences = new Preferences(Path.Combine(data, "settings.json"));
         using var sync = new SyncService(data, library, storage);
+        if (OperatingSystem.IsWindows())
+        {
+            preferences.Changed += settings =>
+            {
+                if (OperatingSystem.IsWindows()) Startup.Apply(settings.StartWithSystem);
+            };
+            // O executável pode ter mudado de lugar desde que a opção foi ligada.
+            if (preferences.Read().StartWithSystem) Startup.Apply(true);
+        }
 
         // Porta 0: o sistema escolhe uma livre.
         var server = AppServer.Create("http://127.0.0.1:0", Path.Combine(AppContext.BaseDirectory, "wwwroot"), library, storage, preferences, sync);
@@ -56,7 +67,8 @@ internal static class Program
             .SetChromeless(ownFrame)
             .Center();
 
-        using var app = new AppWindows(window, preferences, address, icon, wake);
+        var state = new DesktopState(Path.Combine(data, "desktop.json"));
+        using var app = new AppWindows(window, preferences, address, icon, wake, state, background);
         WindowControls.Attach(window, library, app);
         window.Load(url);
         window.WaitForClose();

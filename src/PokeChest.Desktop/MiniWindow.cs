@@ -8,7 +8,7 @@ namespace PokeChest.Desktop;
 /// A Mini Pokédex: janela pequena, sempre por cima, que encolhe até virar um ícone.
 /// Sem botão na barra de tarefas: o app fica na bandeja.
 /// </summary>
-internal sealed class MiniWindow(PhotinoWindow main, string url, string icon, Action openMain, Func<bool> desktopOnly)
+internal sealed class MiniWindow(PhotinoWindow main, string url, string icon, Action openMain, Func<bool> desktopOnly, DesktopState state)
 {
     private sealed record Message(string Type, double Dx = 0, double Dy = 0, double Scale = 1);
 
@@ -23,6 +23,7 @@ internal sealed class MiniWindow(PhotinoWindow main, string url, string icon, Ac
 
     public void Show(double scale)
     {
+        state.Write(open => open with { Mini = true });
         if (window is not null)
         {
             window.SetMinimized(false);
@@ -67,6 +68,7 @@ internal sealed class MiniWindow(PhotinoWindow main, string url, string icon, Ac
             switch (message.Type)
             {
                 case "close":
+                    state.Write(open => open with { Mini = false });
                     mini.Close();
                     break;
                 case "minimize":
