@@ -14,6 +14,7 @@ export async function variants() {
   return pokemon.flatMap((p) => {
     const suffix = p.identifier.slice(names[p.species_id].length + 1);
     if (!/(^|-)(mega|alola|galar|hisui|paldea)(-|$)/.test(suffix) || /totem|cap|zen/.test(suffix)) return [];
+    if (suffix.endsWith("gmax")) return [];
     const tag = suffix.replace(/^female/, "f").replace(/^male/, "m").replace(/-(breed|standard)$/, "");
     return [{ species: p.species_id, tag, id: Number(p.id), height: Number(p.height), weight: Number(p.weight) }];
   });

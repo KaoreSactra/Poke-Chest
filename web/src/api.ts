@@ -8,6 +8,9 @@ export type Pokemon = {
   level: number;
   shiny: boolean;
   egg: boolean;
+  item: string | null;
+  gigantamax: boolean;
+  alpha: boolean;
 };
 
 export type Box = { name: string; slots: (Pokemon | null)[] };

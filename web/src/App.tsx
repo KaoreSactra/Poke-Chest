@@ -2,6 +2,7 @@ import { useCallback, useMemo, useRef, useState } from "react";
 import { Boxes } from "./Boxes";
 import { Dex } from "./Dex";
 import { DexPanel } from "./DexPanel";
+import { Gardens } from "./Garden";
 import type { Pick } from "./dexData";
 import { Settings, type SettingsTab } from "./Settings";
 import { Rail, TitleBar, type Screen } from "./TitleBar";
@@ -43,8 +44,10 @@ export function App() {
         <main key={screen}>
           {screen === "dex" ? (
             <Dex look={look} progress={library.progress} selected={selected} onSelect={setSelected} />
-          ) : (
+          ) : screen === "boxes" ? (
             <Boxes library={library} />
+          ) : (
+            <Gardens library={library} />
           )}
         </main>
         {screen === "dex" && selected !== null && (

@@ -1,22 +1,20 @@
 import type { DragEvent, MouseEvent } from "react";
 import type { Box, Pokemon, SlotRef } from "./api";
-import { Sprite } from "./Sprite";
+import { PokemonArt } from "./Marks";
 
 export type Picked = { place: string; box: number; slot: number; pokemon: Pokemon };
 
 export function describe(pokemon: Pokemon) {
   const name = pokemon.egg ? "Ovo" : pokemon.name;
-  return `${pokemon.nickname} (${name}${pokemon.tag && ` ${pokemon.tag}`}), nível ${pokemon.level}${pokemon.shiny ? ", shiny" : ""}`;
+  const marks = [pokemon.shiny && "shiny", pokemon.gigantamax && "Gigantamax", pokemon.alpha && "Alpha", pokemon.item && `segurando ${pokemon.item}`];
+  return [`${pokemon.nickname} (${name}${pokemon.tag && ` ${pokemon.tag}`})`, `nível ${pokemon.level}`, ...marks.filter(Boolean)].join(", ");
 }
 
 export function SlotContent({ pokemon }: { pokemon: Pokemon }) {
   return (
     <>
-      <Sprite key={`${pokemon.species}-${pokemon.tag}`} number={pokemon.species} tag={pokemon.tag} />
-      <span>
-        {pokemon.egg ? "Ovo" : `Nv. ${pokemon.level}`}
-        {pokemon.shiny && " ★"}
-      </span>
+      <PokemonArt pokemon={pokemon} />
+      <span className="nivel">{pokemon.egg ? "Ovo" : `Nv. ${pokemon.level}`}</span>
     </>
   );
 }
@@ -28,12 +26,13 @@ type Props = {
   onIndex: (index: number) => void;
   columns: number;
   selection: Picked[];
+  movable: boolean;
   onSlot: (slot: SlotRef, pokemon: Pokemon | null, event: MouseEvent) => void;
   onMenu: (slot: SlotRef, pokemon: Pokemon | null, event: MouseEvent) => void;
   onDrag: (picked: Picked) => void;
 };
 
-export function BoxGrid({ place, boxes, index, onIndex, columns, selection, onSlot, onMenu, onDrag }: Props) {
+export function BoxGrid({ place, boxes, index, onIndex, columns, selection, movable, onSlot, onMenu, onDrag }: Props) {
   const current = Math.min(index, boxes.length - 1);
   const box = boxes[current];
   if (!box) return null;
@@ -62,12 +61,12 @@ export function BoxGrid({ place, boxes, index, onIndex, columns, selection, onSl
           return (
             <li key={slot}>
               <button
-                className={pokemon ? "slot" : "slot empty"}
+                className={pokemon ? (pokemon.shiny ? "slot shiny" : "slot") : "slot empty"}
                 data-slot={`${place}:${current}:${slot}`}
                 aria-pressed={selected}
                 aria-label={pokemon ? describe(pokemon) : "Vazio"}
                 title={pokemon ? describe(pokemon) : undefined}
-                draggable={pokemon !== null}
+                draggable={movable && pokemon !== null}
                 onDragStart={(event: DragEvent) => {
                   if (!pokemon) return;
                   event.dataTransfer.setData("text/plain", pokemon.name);

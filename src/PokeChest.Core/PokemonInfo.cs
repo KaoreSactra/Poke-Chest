@@ -6,7 +6,8 @@ namespace PokeChest.Core;
 /// <param name="Tag">Sufixo da forma (ver <see cref="DexSpecies"/>).</param>
 /// <param name="Hash">Identifica o conteúdo do espaço, para não mover outro Pokémon por engano.</param>
 public sealed record PokemonInfo(
-    int Species, int Form, string Tag, string Name, string Nickname, int Level, bool Shiny, bool Egg, string Hash)
+    int Species, int Form, string Tag, string Name, string Nickname, int Level, bool Shiny, bool Egg, string Hash,
+    string? Item, bool Gigantamax, bool Alpha)
 {
     internal static PokemonInfo? From(PKM pk) => pk.Species == 0
         ? null
@@ -19,7 +20,10 @@ public sealed record PokemonInfo(
             pk.CurrentLevel,
             pk.IsShiny,
             pk.IsEgg,
-            HashOf(pk));
+            HashOf(pk),
+            pk.HeldItem > 0 && pk.HeldItem < GameInfo.Strings.Item.Count ? GameInfo.Strings.Item[pk.HeldItem] : null,
+            pk is IGigantamax { CanGigantamax: true },
+            pk is IAlpha { IsAlpha: true });
 
     internal static string HashOf(PKM pk) => Convert.ToHexString(SHA256.HashData(StoredBytes(pk)))[..16];
 

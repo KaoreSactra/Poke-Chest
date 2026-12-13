@@ -2,9 +2,9 @@ import type { LinkStatus } from "./api";
 import { Icon, Mark } from "./icons";
 import { drag, ownFrame, send } from "./window";
 
-export type Screen = "dex" | "boxes";
+export type Screen = "dex" | "boxes" | "jardim";
 
-const SCREENS = [["dex", "Pokédex"], ["boxes", "Boxes"]] as const;
+const SCREENS = [["dex", "Pokédex"], ["boxes", "Boxes"], ["jardim", "Jardins"]] as const;
 
 /** Trilho lateral com a marca e a navegação. */
 export function Rail({ screen, onScreen }: { screen: Screen; onScreen: (screen: Screen) => void }) {

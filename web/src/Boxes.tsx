@@ -3,7 +3,6 @@ import { moveMany, movePokemon, readSave, readVault, type Box, type Pokemon, typ
 import { BoxGrid, describe, SlotContent, type Picked } from "./BoxGrid";
 import { ContextMenu, type MenuItem } from "./ContextMenu";
 import { prepareFlight } from "./flight";
-import { Garden } from "./Garden";
 import { PokemonPanel } from "./PokemonPanel";
 import type { Library } from "./useSaves";
 
@@ -19,6 +18,24 @@ export function Boxes({ library }: { library: Library }) {
   const picked = selection.length === 1 ? selection[0] : null;
   const [menu, setMenu] = useState<{ x: number; y: number; at: SlotRef; pokemon: Pokemon | null } | null>(null);
   const closeMenu = useCallback(() => setMenu(null), []);
+  // Desligado, clicar só mostra os dados; ligado, move, e o painel não abre.
+  const [moveMode, setMoveMode] = useState(false);
+
+  function toggleMoveMode(on: boolean) {
+    setMoveMode(on);
+    setSelection([]);
+    setMember(null);
+    setMessage("");
+  }
+
+  useEffect(() => {
+    if (!moveMode) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !document.querySelector("dialog[open]")) toggleMoveMode(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [moveMode]);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const moving = useRef(false);
@@ -113,6 +130,12 @@ export function Boxes({ library }: { library: Library }) {
     const anchor = selection.at(-1);
     const others = selection.filter((item) => item.place === at.place);
 
+    if (event.ctrlKey || event.metaKey || event.shiftKey) setMoveMode(true);
+    else if (!moveMode) {
+      setSelection(pokemon && !selection.some((item) => same(item, at)) ? [{ ...at, pokemon }] : []);
+      return;
+    }
+
     if (event.shiftKey && anchor && anchor.place === at.place && anchor.box === at.box) {
       const found = range(at.place, at.box, Math.min(anchor.slot, at.slot), Math.max(anchor.slot, at.slot));
       const kept = others.filter((item) => !found.some((other) => same(other, item)));
@@ -136,28 +159,37 @@ export function Boxes({ library }: { library: Library }) {
   function openMenu(at: SlotRef, pokemon: Pokemon | null, event: MouseEvent) {
     event.preventDefault();
     setMember(null);
-    // Botão direito fora da seleção passa a selecionar só aquele.
-    if (pokemon && !selection.some((item) => same(item, at))) setSelection([{ ...at, pokemon }]);
+    // No modo de mover, o botão direito fora da seleção passa a selecionar só aquele.
+    if (moveMode && pokemon && !selection.some((item) => same(item, at))) setSelection([{ ...at, pokemon }]);
     setMenu({ x: event.clientX, y: event.clientY, at, pokemon });
   }
 
   function menuItems({ at, pokemon }: NonNullable<typeof menu>): MenuItem[] {
     const items: MenuItem[] = [];
+    // O grupo selecionado, se o clique foi nele; senão, só o clicado.
+    const group = selection.some((item) => same(item, at)) ? selection : pokemon ? [{ ...at, pokemon }] : selection;
     if (pokemon) {
       if (at.place === "vault") {
         items.push({
           label: "Mover para o save",
           disabled: !shown,
-          action: () => shown && transfer(selection, { place: shown.id, box: Math.min(saveBox, shown.boxes.length - 1), slot: 0 }),
+          action: () => shown && transfer(group, { place: shown.id, box: Math.min(saveBox, shown.boxes.length - 1), slot: 0 }),
         });
       } else {
-        items.push({ label: "Mover para o cofre", action: () => transfer(selection, { place: "vault", box: vaultBox, slot: 0 }) });
+        items.push({ label: "Mover para o cofre", action: () => transfer(group, { place: "vault", box: vaultBox, slot: 0 }) });
       }
     } else if (selection.length) {
       items.push({ label: "Mover para cá", action: () => transfer(selection, at) });
     }
     items.push(
-      { label: "Selecionar todos desta box", action: () => setSelection(range(at.place, at.box, 0, Infinity)) },
+      { label: moveMode ? "Sair do modo mover" : "Ativar modo mover", action: () => toggleMoveMode(!moveMode) },
+      {
+        label: "Selecionar todos desta box",
+        action: () => {
+          setMoveMode(true);
+          setSelection(range(at.place, at.box, 0, Infinity));
+        },
+      },
       { label: "Limpar seleção", disabled: !selection.length, action: () => setSelection([]) },
     );
     return items;
@@ -177,13 +209,28 @@ export function Boxes({ library }: { library: Library }) {
 
   return (
     <div className="with-panel">
-      <div className={selection.length ? "with-panel-main escolhendo" : "with-panel-main"}>
+      <div className={["with-panel-main", moveMode && "movendo", moveMode && selection.length && "escolhendo"].filter(Boolean).join(" ")}>
       <div className="toolbar">
         <h1>Boxes</h1>
+        <button className="modo-mover" aria-pressed={moveMode} onClick={() => toggleMoveMode(!moveMode)}>
+          {moveMode ? "Movendo: concluir" : "Mover Pokémon"}
+        </button>
       </div>
-      <p className="note">
-        Clique num Pokémon e depois no destino, ou arraste. Ctrl ou Shift selecionam vários; o botão direito abre as opções. Antes de gravar num save, o app guarda uma cópia do original.
-      </p>
+      {/* Uma linha só, no topo: ajuda, seleção, resultado ou o motivo de uma recusa. */}
+      {error || library.error ? (
+        <p className="aviso erro" role="alert">{error || library.error}</p>
+      ) : (
+        <p className="aviso" role="status">
+          {message ||
+            (moveMode && picked
+              ? `Selecionado: ${describe(picked.pokemon)}`
+              : moveMode && selection.length > 1
+                ? `${selection.length} selecionados`
+                : moveMode
+                  ? "Modo mover: clique num Pokémon e depois no destino, ou arraste. Ctrl ou Shift selecionam vários. Esc sai."
+                  : "Clique num Pokémon para ver os dados; o botão direito abre as opções.")}
+        </p>
+      )}
       <div className="panes">
         <section className="caixa save" aria-label="Save">
           <div className="toolbar">
@@ -192,6 +239,7 @@ export function Boxes({ library }: { library: Library }) {
               <select
                 value={current.id}
                 aria-label="Escolher save"
+                title={current.path}
                 onChange={(event) => {
                   setChosen(event.target.value);
                   setSaveBox(0);
@@ -205,7 +253,6 @@ export function Boxes({ library }: { library: Library }) {
               </select>
             )}
           </div>
-          {current && <p className="note">{current.path}</p>}
           {saves.length === 0 && <p>Adicione saves ou um console em Configurações.</p>}
 
           {shown && (
@@ -235,6 +282,7 @@ export function Boxes({ library }: { library: Library }) {
                 onIndex={setSaveBox}
                 columns={shown.columns}
                 selection={selection}
+                movable={moveMode}
                 onSlot={select}
                 onMenu={openMenu}
                 onDrag={drag}
@@ -254,6 +302,7 @@ export function Boxes({ library }: { library: Library }) {
             onIndex={setVaultBox}
             columns={6}
             selection={selection}
+            movable={moveMode}
             onSlot={select}
             onMenu={openMenu}
             onDrag={drag}
@@ -261,13 +310,6 @@ export function Boxes({ library }: { library: Library }) {
         </section>
       </div>
 
-      <Garden vault={vault} />
-
-      {/* Fixo no rodapé: o motivo de uma recusa não pode ficar fora da tela. */}
-      <div className="notice">
-        {(error || library.error) && <p role="alert">{error || library.error}</p>}
-        <p role="status">{message || (picked ? `Selecionado: ${describe(picked.pokemon)}` : selection.length ? `${selection.length} selecionados` : "")}</p>
-      </div>
 
       </div>
 
@@ -281,7 +323,7 @@ export function Boxes({ library }: { library: Library }) {
         />
       )}
 
-      {inspected && (
+      {!moveMode && inspected && (
         <PokemonPanel at={inspected.at} hash={inspected.hash} revision={revision} onClose={closePanel} />
       )}
     </div>

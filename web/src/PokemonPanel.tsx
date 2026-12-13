@@ -61,6 +61,8 @@ export function PokemonPanel({ at, hash, revision, onClose }: Props) {
           name={`${details.info.egg ? "Ovo" : details.info.nickname} ${GENDER[details.gender]}${details.info.shiny ? " ★" : ""}`}
           types={details.types}
           detail={`Nv. ${details.info.level}`}
+          shiny={details.info.shiny}
+          gigantamax={details.info.gigantamax}
         />
       )}
       <div className="panel-body">

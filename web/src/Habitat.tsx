@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { TypeChip } from "./icons";
+import { GigantamaxBadge } from "./Marks";
 import { createParticles } from "./particles";
 import { Sprite } from "./Sprite";
 import { motionOn } from "./theme";
@@ -36,10 +37,10 @@ function Particles({ types }: { types: number[] }) {
   return <canvas ref={canvas} aria-hidden="true" />;
 }
 
-type Props = { number: number; tag: string; name: string; types: number[]; look?: string; detail?: string };
+type Props = { number: number; tag: string; name: string; types: number[]; look?: string; detail?: string; shiny?: boolean; gigantamax?: boolean };
 
 /** O cenário do Pokémon: céu, partículas do tipo e ele respirando; clicar faz pular. */
-export function Habitat({ number, tag, name, types, look = "", detail = "" }: Props) {
+export function Habitat({ number, tag, name, types, look = "", detail = "", shiny, gigantamax }: Props) {
   const [jumps, setJumps] = useState(0);
 
   return (
@@ -51,7 +52,7 @@ export function Habitat({ number, tag, name, types, look = "", detail = "" }: Pr
       <i className="anel" />
       <button className="bicho" key={`${number}-${tag}`} onClick={() => setJumps(jumps + 1)} aria-label={`Fazer ${name} pular`}>
         <span key={jumps} className={jumps ? "pulo" : "respira"}>
-          <Sprite number={number} tag={tag} look={look} />
+          <Sprite key={`${shiny}`} number={number} tag={tag} look={look} shiny={shiny} />
         </span>
       </button>
       <div className="placa" style={{ "--c": "#fff" } as CSSProperties}>
@@ -60,6 +61,7 @@ export function Habitat({ number, tag, name, types, look = "", detail = "" }: Pr
           <h2>{name}</h2>
         </div>
         <div className="etiquetas">
+          {gigantamax && <GigantamaxBadge />}
           {types.map((type) => <TypeChip key={type} type={type} />)}
         </div>
       </div>
