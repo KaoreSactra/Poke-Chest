@@ -1,0 +1,7 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/PokeChest.Core/PokeChest.Core.csproj" />
+    <Project Path="src/PokeChest.Desktop/PokeChest.Desktop.csproj" />
+    <Project Path="src/PokeChest.Server/PokeChest.Server.csproj" />
+  </Folder>
+</Solution>

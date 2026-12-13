@@ -1,0 +1,390 @@
+/* Só estrutura e espaçamento: o visual ainda será definido. */
+:root {
+  color-scheme: light dark;
+  font-family: system-ui, sans-serif;
+  --line: color-mix(in srgb, currentColor 25%, transparent);
+}
+
+body {
+  margin: 0;
+  overflow: hidden;
+}
+
+#root {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+}
+
+button,
+input,
+select {
+  font: inherit;
+  min-height: 2.25rem;
+}
+
+.titlebar {
+  display: flex;
+  align-items: center;
+  gap: 1.5rem;
+  padding: 0 0 0 1rem;
+  height: 3rem;
+  flex-shrink: 0;
+  border-bottom: 1px solid var(--line);
+  user-select: none;
+  touch-action: none;
+}
+
+.titlebar nav,
+.window-buttons {
+  display: flex;
+}
+
+.titlebar button {
+  height: 3rem;
+  padding: 0 1rem;
+  border: 0;
+  background: none;
+  color: inherit;
+}
+
+.titlebar button:hover {
+  background: color-mix(in srgb, currentColor 10%, transparent);
+}
+
+.titlebar button[aria-current="page"] {
+  box-shadow: inset 0 -3px currentColor;
+}
+
+.titlebar .close:hover {
+  background: #c42b1c;
+  color: white;
+}
+
+.window-buttons {
+  margin-left: auto;
+}
+
+.content {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+}
+
+main {
+  flex: 1;
+  min-width: 0;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+  padding: 1.5rem 2rem 2rem;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+}
+
+.toolbar h1 {
+  margin: 0;
+  font-size: 1.4rem;
+}
+
+.toolbar p {
+  margin: 0;
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+
+.filters button[aria-pressed="true"] {
+  font-weight: 700;
+  box-shadow: inset 0 -3px currentColor;
+}
+
+.toolbar input[type="search"] {
+  margin-left: auto;
+  width: min(20rem, 100%);
+}
+
+.grid,
+.dex {
+  display: grid;
+  gap: 0.75rem;
+  padding: 0;
+  margin: 0 0 1.5rem;
+  list-style: none;
+}
+
+.dex {
+  grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
+}
+
+.dex button,
+.slot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+  text-align: center;
+  font-size: 0.85rem;
+}
+
+.dex li {
+  display: flex;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 10rem;
+}
+
+.dex button {
+  flex: 1;
+  padding: 0.5rem;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+.dex button:hover {
+  background: color-mix(in srgb, currentColor 8%, transparent);
+}
+
+.dex button[aria-pressed="true"] {
+  border-color: currentColor;
+  box-shadow: inset 0 0 0 1px currentColor;
+}
+
+.dex .missing {
+  opacity: 0.4;
+}
+
+.sprite {
+  width: 96px;
+  height: 96px;
+  image-rendering: pixelated;
+  display: grid;
+  place-items: center;
+}
+
+.slot {
+  min-height: 4.5rem;
+}
+
+.empty {
+  border-style: dashed;
+}
+
+.panes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(22rem, 1fr));
+  gap: 2rem;
+  align-items: start;
+}
+
+.panes section {
+  min-width: 0;
+}
+
+.panes .grid {
+  gap: 0.35rem;
+}
+
+button.slot {
+  width: 100%;
+  height: 100%;
+  padding: 0.15rem;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  font-size: 0.7rem;
+}
+
+button.slot[aria-pressed="true"] {
+  border-color: currentColor;
+  box-shadow: inset 0 0 0 2px currentColor;
+}
+
+.slot .sprite {
+  width: 56px;
+  height: 56px;
+  max-width: 100%;
+  object-fit: contain;
+}
+
+.party {
+  margin-bottom: 1rem;
+}
+
+.resize-grip {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  width: 1rem;
+  height: 1rem;
+  cursor: nwse-resize;
+  touch-action: none;
+  background: linear-gradient(135deg, transparent 50%, var(--line) 50%);
+}
+
+.panel {
+  width: min(28rem, 50vw);
+  flex-shrink: 0;
+  overflow-y: auto;
+  padding: 1rem 1.25rem 2rem;
+  border-left: 1px solid var(--line);
+  font-size: 0.9rem;
+}
+
+.panel-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.panel-title {
+  text-align: center;
+}
+
+.panel-title h2,
+.panel-title p {
+  margin: 0.25rem 0;
+}
+
+.panel-title .sprite {
+  width: 192px;
+  height: 192px;
+  margin: 0 auto;
+}
+
+.tabs {
+  display: flex;
+  margin: 1rem 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.tabs button {
+  flex: 1;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+.tabs button[aria-current="page"] {
+  box-shadow: inset 0 -3px currentColor;
+}
+
+.panel dl > div {
+  display: grid;
+  grid-template-columns: 9rem 1fr;
+  gap: 0.75rem;
+  padding: 0.3rem 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.panel dd {
+  margin: 0;
+}
+
+.panel table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+}
+
+.panel th,
+.panel td {
+  padding: 0.3rem 0.25rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.panel meter {
+  width: 5rem;
+  margin-left: 0.5rem;
+}
+
+.evolutions {
+  padding: 0;
+  list-style: none;
+}
+
+.evolutions li {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  align-items: center;
+  text-align: center;
+}
+
+.evo {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+.note {
+  opacity: 0.75;
+  font-size: 0.8rem;
+}
+
+dialog {
+  max-width: min(36rem, 90vw);
+}
+
+.settings {
+  width: 36rem;
+}
+
+.save-list {
+  padding: 0;
+  list-style: none;
+}
+
+.save-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.save-list div {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.notice {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  background: Canvas;
+}
+
+.notice p {
+  margin: 0;
+  padding: 0.5rem 0;
+  border-top: 1px solid var(--line);
+}
+
+.notice p:empty {
+  display: none;
+}
+
+.notice [role="alert"] {
+  font-weight: 700;
+}

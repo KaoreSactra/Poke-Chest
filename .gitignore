@@ -1,0 +1,13 @@
+bin/
+obj/
+publish/
+node_modules/
+web/public/sprites/
+web/public/data/
+src/PokeChest.Desktop/wwwroot/
+# Saves nunca entram no repositório
+/saves/
+*.sav
+main
+SaveData.bin
+savedata.bin
