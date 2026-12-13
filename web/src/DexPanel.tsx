@@ -1,13 +1,15 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import { GAMES, readDexEntry, readExtra, type DexDetails, type DexEntry, type Extra, type Pick } from "./dexData";
 import { AboutTab, EvolutionTab, MovesTab, StatsTab } from "./DexTabs";
-import { Sprite } from "./Sprite";
-import { TYPES } from "./types";
+import { Habitat } from "./Habitat";
+import { Icon, type IconName } from "./icons";
+import { useTheme } from "./theme";
 
-const TABS = ["Sobre", "Atributos", "Evolução e locais", "Golpes"] as const;
-type Tab = (typeof TABS)[number];
+const TABS = [["Sobre", "livro"], ["Atributos", "hexa"], ["Golpes", "golpe"], ["Jornada", "mapa"]] as const satisfies [string, IconName][];
+type Tab = (typeof TABS)[number][0];
 
 type Props = {
+  look: (key: string) => string;
   pick: Pick;
   game: string;
   onGame: (game: string) => void;
@@ -15,7 +17,7 @@ type Props = {
   onClose: () => void;
 };
 
-export function DexPanel({ pick, game, onGame, onSelect, onClose }: Props) {
+export function DexPanel({ look, pick, game, onGame, onSelect, onClose }: Props) {
   const [tab, setTab] = useState<Tab>("Sobre");
   const [entry, setEntry] = useState<DexEntry | null>(null);
   const [extra, setExtra] = useState<Extra | null | undefined>(undefined);
@@ -44,6 +46,9 @@ export function DexPanel({ pick, game, onGame, onSelect, onClose }: Props) {
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
 
+  const types = entry?.details?.types;
+  useTheme(types);
+
   return (
     <aside className="panel" aria-label="Detalhes do Pokémon">
       <div className="panel-head">
@@ -55,17 +60,19 @@ export function DexPanel({ pick, game, onGame, onSelect, onClose }: Props) {
           ))}
         </select>
         <button onClick={onClose} aria-label="Fechar painel">
-          ✕
+          <Icon name="x" />
         </button>
       </div>
 
-      <div className="panel-title">
-        <Sprite number={number} tag={tag} />
-        <span>#{String(number).padStart(4, "0")}</span>
-        <h2>{entry?.species.name}</h2>
-        <p>{entry?.details?.types.map((type) => TYPES[type]).join(" · ")}</p>
-      </div>
+      <Habitat
+        number={number}
+        tag={tag}
+        name={entry?.species.name ?? ""}
+        types={types ?? entry?.species.types ?? []}
+        look={entry ? look(entry.species.key) : ""}
+      />
 
+      <div className="panel-body">
       {error && <p role="alert">{error}</p>}
       {!entry && !error && <p>Carregando…</p>}
       {entry && !entry.details && <p>Nenhum dos jogos de Switch tem este Pokémon.</p>}
@@ -78,8 +85,10 @@ export function DexPanel({ pick, game, onGame, onSelect, onClose }: Props) {
       {entry?.details && (
         <>
           <nav className="tabs">
-            {TABS.map((name) => (
+            <i style={{ "--aba": TABS.findIndex(([name]) => name === tab) } as CSSProperties} />
+            {TABS.map(([name, icon]) => (
               <button key={name} aria-current={tab === name ? "page" : undefined} onClick={() => setTab(name)}>
+                <Icon name={icon} />
                 {name}
               </button>
             ))}
@@ -92,10 +101,12 @@ export function DexPanel({ pick, game, onGame, onSelect, onClose }: Props) {
             tag={tag}
             game={entry.game}
             onSelect={onSelect}
+            look={look}
           />
           {extra === null && <p className="note">Sem descrição, medidas e poder dos golpes: rode `npm run data`.</p>}
         </>
       )}
+      </div>
     </aside>
   );
 }
@@ -108,16 +119,17 @@ type ContentProps = {
   tag: string;
   game: string;
   onSelect: (pick: Pick) => void;
+  look: (key: string) => string;
 };
 
-function Content({ tab, details, extra, number, tag, game, onSelect }: ContentProps) {
+function Content({ tab, details, extra, number, tag, game, onSelect, look }: ContentProps) {
   switch (tab) {
     case "Sobre":
       return <AboutTab details={details} extra={extra} number={number} tag={tag} game={game} />;
     case "Atributos":
       return <StatsTab details={details} number={number} game={game} />;
-    case "Evolução e locais":
-      return <EvolutionTab details={details} onSelect={onSelect} />;
+    case "Jornada":
+      return <EvolutionTab details={details} onSelect={onSelect} look={look} />;
     case "Golpes":
       return <MovesTab details={details} extra={extra} />;
   }

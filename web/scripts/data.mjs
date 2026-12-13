@@ -48,11 +48,11 @@ async function load(name) {
   return parse(await response.text());
 }
 
-const [pokemon, moves, versions, flavor] = await Promise.all(
-  ["pokemon", "moves", "versions", "pokemon_species_flavor_text"].map(load),
+const [pokemon, moves, versions, flavor, abilityFlavor, moveFlavor] = await Promise.all(
+  ["pokemon", "moves", "versions", "pokemon_species_flavor_text", "ability_flavor_text", "move_flavor_text"].map(load),
 );
 
-const data = { size: {}, moves: {}, texts: {} };
+const data = { size: {}, moves: {}, texts: {}, abilityText: {}, moveText: {} };
 
 for (const p of pokemon) {
   if (p.id === p.species_id) data.size[p.id] = [Number(p.height), Number(p.weight)];
@@ -63,6 +63,20 @@ for (const m of moves) {
 }
 
 for (const v of await variants()) data.size[`${v.species}-${v.tag}`] = [v.height, v.weight];
+
+/** A descrição em inglês do jogo mais novo que tem uma. */
+function latest(rows, id) {
+  const texts = {};
+  for (const row of rows.filter((r) => r.language_id === ENGLISH).sort((a, b) => Number(a.version_group_id) - Number(b.version_group_id))) {
+    const text = row.flavor_text.replace(/\s+/g, " ").trim();
+    // Golpes removidos de um jogo trazem só um aviso no lugar da descrição.
+    if (text && !text.startsWith("This move can")) texts[row[id]] = text;
+  }
+  return texts;
+}
+
+data.abilityText = latest(abilityFlavor, "ability_id");
+data.moveText = latest(moveFlavor, "move_id");
 
 const gameOfVersion = Object.fromEntries(versions.map((v) => [v.id, GAMES[v.identifier]]));
 // Em ordem de versão: "latest" termina com o texto do jogo mais novo.

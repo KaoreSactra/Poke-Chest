@@ -99,11 +99,11 @@ public static class DexReader
 
     private static List<Ability> ReadAbilities(IPersonalAbility12H info)
     {
-        var list = new List<Ability> { new(GameInfo.Strings.Ability[info.Ability1], false) };
+        var list = new List<Ability> { new(info.Ability1, GameInfo.Strings.Ability[info.Ability1], false) };
         if (info.Ability2 != info.Ability1)
-            list.Add(new(GameInfo.Strings.Ability[info.Ability2], false));
+            list.Add(new(info.Ability2, GameInfo.Strings.Ability[info.Ability2], false));
         if (info.AbilityH != info.Ability1)
-            list.Add(new(GameInfo.Strings.Ability[info.AbilityH], true));
+            list.Add(new(info.AbilityH, GameInfo.Strings.Ability[info.AbilityH], true));
         return list;
     }
 

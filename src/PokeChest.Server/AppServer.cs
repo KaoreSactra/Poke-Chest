@@ -9,7 +9,8 @@ namespace PokeChest.Server;
 /// <summary>Servidor usado pela janela de desktop. Por enquanto só atende esta máquina.</summary>
 public static class AppServer
 {
-    public static WebApplication Create(string url, string webRoot, SaveLibrary library, Storage storage)
+    public static WebApplication Create(
+        string url, string webRoot, SaveLibrary library, Storage storage, Preferences preferences)
     {
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions
         {
@@ -40,17 +41,42 @@ public static class AppServer
         });
         app.MapGet("/api/progress", () => storage.Progress());
 
+        app.MapGet("/api/settings", () => preferences.Read());
+        app.MapPut("/api/settings", (Settings settings) =>
+        {
+            preferences.Write(settings);
+            return Results.NoContent();
+        });
         app.MapGet("/api/vault", () => storage.VaultBoxes());
+        app.MapGet("/api/pokemon", (string place, int box, int slot) =>
+        {
+            try
+            {
+                return storage.Inspect(new SlotRef(place, box, slot)) is { } details
+                    ? Results.Ok(details)
+                    : Results.NotFound();
+            }
+            catch (Exception error) when (error is MoveException or IOException or UnauthorizedAccessException)
+            {
+                return Results.BadRequest(new { error = error.Message });
+            }
+        });
+        app.MapPost("/api/move-many", (MoveManyRequest move) =>
+        {
+            try
+            {
+                return Results.Ok(storage.MoveMany(move.Sources, move.Start));
+            }
+            catch (Exception error) when (error is MoveException or IOException or UnauthorizedAccessException)
+            {
+                return Results.BadRequest(new { error = error.Message });
+            }
+        });
         app.MapPost("/api/move", (MoveRequest move) =>
         {
             try
             {
-                storage.Move(move.From, move.To, move.Hash, move.Convert);
-                return Results.NoContent();
-            }
-            catch (ConversionException conversion)
-            {
-                return Results.Conflict(new { warnings = conversion.Warnings });
+                return Results.Ok(new { warnings = storage.Move(move.From, move.To, move.Hash) });
             }
             catch (Exception error) when (error is MoveException or IOException or UnauthorizedAccessException)
             {
@@ -61,5 +87,7 @@ public static class AppServer
         return app;
     }
 
-    private sealed record MoveRequest(SlotRef From, SlotRef To, string Hash, bool Convert = false);
+    private sealed record MoveRequest(SlotRef From, SlotRef To, string Hash);
+
+    private sealed record MoveManyRequest(IReadOnlyList<Source> Sources, SlotRef Start);
 }

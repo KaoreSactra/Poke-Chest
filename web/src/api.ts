@@ -52,26 +52,76 @@ export const readVault = () => get<Box[]>("/api/vault");
 /** place é "vault" ou o id de um save. */
 export type SlotRef = { place: string; box: number; slot: number };
 
-/** O movimento converte o Pokémon e precisa ser confirmado. */
-export class NeedsConversion extends Error {
-  constructor(readonly warnings: string[]) {
-    super("Conversão não confirmada.");
-  }
-}
-
-export async function movePokemon(from: SlotRef, to: SlotRef, hash: string, convert = false) {
+/** Devolve o que se perdeu, quando o movimento converte entre jogos. */
+export async function movePokemon(from: SlotRef, to: SlotRef, hash: string): Promise<string[]> {
   const response = await fetch("/api/move", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ from, to, hash, convert }),
+    body: JSON.stringify({ from, to, hash }),
   });
-  if (response.ok) return;
   const body = await response.json().catch(() => null);
-  if (response.status === 409) throw new NeedsConversion(body.warnings);
-  throw new Error(body?.error ?? `Falha ao mover (${response.status}).`);
+  if (!response.ok) throw new Error(body?.error ?? `Falha ao mover (${response.status}).`);
+  return body.warnings;
+}
+
+export type PokemonDetails = {
+  info: Pokemon;
+  types: number[];
+  gender: number;
+  nature: string;
+  statNature: string | null;
+  ability: string | null;
+  abilityId: number;
+  hiddenAbility: boolean;
+  item: string | null;
+  teraType: number | null;
+  alpha: boolean;
+  gigantamax: boolean;
+  stats: { value: number; iv: number; effort: number }[];
+  effortName: string;
+  moves: { id: number; name: string; type: number; pp: number }[];
+  trainer: string;
+  trainerId: string;
+  game: string;
+  metLocation: string;
+  metLevel: number;
+  metDate: string | null;
+  ball: string;
+  friendship: number;
+};
+
+/** Box -1 é o time do save. */
+export const readPokemon = ({ place, box, slot }: SlotRef) =>
+  get<PokemonDetails>(`/api/pokemon?place=${encodeURIComponent(place)}&box=${box}&slot=${slot}`);
+
+export type BatchResult = { moved: { from: SlotRef; to: SlotRef }[]; warnings: string[] };
+
+/** Move vários para os espaços livres do destino, a partir de start. */
+export async function moveMany(sources: { from: SlotRef; hash: string }[], start: SlotRef): Promise<BatchResult> {
+  const response = await fetch("/api/move-many", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ sources, start }),
+  });
+  const body = await response.json().catch(() => null);
+  if (!response.ok) throw new Error(body?.error ?? `Falha ao mover (${response.status}).`);
+  return body as BatchResult;
 }
 
 export async function removeSave(id: string) {
   const response = await fetch(`/api/saves/${id}`, { method: "DELETE" });
   if (!response.ok) throw new Error(`Falha ao remover (${response.status}).`);
+}
+
+export type Settings = { pokemonMode: boolean; animations: boolean };
+
+export const readSettings = () => get<Settings>("/api/settings");
+
+export async function writeSettings(settings: Settings) {
+  const response = await fetch("/api/settings", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(settings),
+  });
+  if (!response.ok) throw new Error(`Falha ao salvar (${response.status}).`);
 }

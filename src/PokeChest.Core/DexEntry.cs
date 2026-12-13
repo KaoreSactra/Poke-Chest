@@ -4,7 +4,7 @@ namespace PokeChest.Core;
 
 public sealed record Stats(int Hp, int Atk, int Def, int SpA, int SpD, int Spe);
 
-public sealed record Ability(string Name, bool Hidden);
+public sealed record Ability(int Id, string Name, bool Hidden);
 
 public sealed record Breeding(IReadOnlyList<int> EggGroups, int Gender, int HatchCycles);
 

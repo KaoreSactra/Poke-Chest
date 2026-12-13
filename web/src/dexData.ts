@@ -7,7 +7,7 @@ export type Move = { id: number; name: string; type: number; pp: number; level: 
 export type DexDetails = {
   types: number[];
   stats: Stats;
-  abilities: { name: string; hidden: boolean }[] | null;
+  abilities: { id: number; name: string; hidden: boolean }[] | null;
   breeding: { eggGroups: number[]; gender: number; hatchCycles: number } | null;
   training: { catchRate: number; baseFriendship: number; baseExp: number; growth: number; evs: Stats };
   evolutions: { from: DexSpecies; to: DexSpecies; how: string }[];
@@ -22,6 +22,9 @@ export type Extra = {
   size: Record<string, [height: number, weight: number]>;
   moves: Record<string, [power: number, accuracy: number, category: number]>;
   texts: Record<string, Record<string, string>>;
+  /** Ausentes em arquivos gerados por uma versão anterior. */
+  abilityText?: Record<string, string>;
+  moveText?: Record<string, string>;
 };
 
 export const GAMES = [

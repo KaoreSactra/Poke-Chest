@@ -1,0 +1,533 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PokeChest · mockup v2 "Baú vivo"</title>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700;800&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+@property --t1 { syntax: "<color>"; inherits: true; initial-value: #4cae4f; }
+@property --t2 { syntax: "<color>"; inherits: true; initial-value: #4cae4f; }
+:root {
+  --t1: #4cae4f; --t2: #4cae4f;
+  --noite: #0c0d14; --chapa: #151723; --chapa2: #1d2031; --linha: #ffffff17;
+  --texto: #f2f1ea; --suave: #a2a6bd; --ouro: #f4c562;
+  --titulo: "Unbounded", "Segoe UI", sans-serif;
+  --mola: cubic-bezier(.34, 1.56, .64, 1);
+  transition: --t1 .6s, --t2 .6s;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { font: 14px Outfit, "Segoe UI", sans-serif; color: var(--texto); background: var(--noite); overflow: hidden; }
+button, select, input { font: inherit; color: inherit; }
+button { border: 0; background: none; cursor: pointer; padding: 0; }
+:focus-visible { outline: 2px solid var(--ouro); outline-offset: 2px; }
+img { image-rendering: pixelated; }
+h1, h2, h3, .t { font-family: var(--titulo); margin: 0; }
+[hidden] { display: none !important; }
+
+.app { display: grid; grid-template: 46px 1fr / 78px 1fr; height: 100vh;
+  background: radial-gradient(900px 500px at 85% -10%, color-mix(in oklab, var(--t1) 22%, transparent), transparent 70%),
+              radial-gradient(700px 500px at 0% 110%, color-mix(in oklab, var(--t2) 16%, transparent), transparent 70%), var(--noite); }
+
+/* trilho + barra */
+.trilho { grid-row: 1 / 3; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 0; background: #00000042; border-right: 1px solid var(--linha); }
+.marca { width: 50px; height: 50px; margin-bottom: 12px; transition: transform .45s var(--mola); filter: drop-shadow(0 0 10px color-mix(in oklab, var(--t1) 60%, transparent)); }
+.marca:hover { transform: rotate(8deg) scale(1.1); }
+.marca.recebendo { animation: recebe .7s var(--mola) 2 alternate; }
+@keyframes recebe { to { transform: scale(1.3) rotate(-14deg); } }
+.marca .orbita { transform-origin: 24px 24px; animation: gira 9s linear infinite; }
+@keyframes gira { to { transform: rotate(360deg); } }
+.ic { width: 1.25em; height: 1.25em; flex-shrink: 0; fill: currentColor; vertical-align: -.25em; }
+.ic .f { opacity: .38; }
+.tipo .ic { width: 13px; height: 13px; color: color-mix(in oklab, var(--c) 35%, #fff); }
+.pontos { height: auto !important; }
+.pontos span { display: grid; place-items: center; width: 21px; height: 21px; border-radius: 7px; background: var(--c); box-shadow: inset 0 -2px #0004; }
+.pontos .ic { width: 13px; height: 13px; color: #fff; }
+.meta .anelzinho { position: relative; display: grid; place-items: center; flex-shrink: 0; }
+.meta .anelzinho > .ic { position: absolute; width: 19px; height: 19px; color: var(--cor); }
+.abas button .ic { display: block; margin: 0 auto 1px; width: 19px; height: 19px; }
+.abas button { font-size: 12px !important; }
+.bloco h3 .ic { margin-right: 6px; width: 17px; height: 17px; }
+.trio .ic { display: block; margin: 0 auto 4px; width: 21px; height: 21px; color: color-mix(in oklab, var(--t1) 55%, #fff); }
+.janela .ic { width: 15px; height: 15px; }
+.janela #abrirConfig .ic { width: 19px; height: 19px; transition: transform .5s var(--mola); }
+.janela #abrirConfig:hover .ic { transform: rotate(90deg); }
+.trilho button.nav { width: 62px; padding: 9px 0 6px; border-radius: 18px; display: grid; justify-items: center; gap: 2px; color: var(--suave); font-size: 11px; font-weight: 800; transition: background .25s, color .25s, transform .25s var(--mola); }
+.trilho button.nav:hover { transform: scale(1.07); color: var(--texto); }
+.trilho button.nav[aria-current] { color: #fff; background: linear-gradient(160deg, color-mix(in oklab, var(--t1) 70%, #222), color-mix(in oklab, var(--t2) 40%, #15161f)); box-shadow: 0 8px 20px color-mix(in oklab, var(--t1) 35%, transparent); }
+.trilho .nav .ic { width: 27px; height: 27px; }
+.topo { display: flex; align-items: center; padding-left: 18px; gap: 14px; }
+.topo .t { font-size: 16px; font-weight: 800; letter-spacing: .2px; }
+.topo small { color: var(--suave); }
+.janela { margin-left: auto; display: flex; align-self: stretch; }
+.janela button { width: 46px; }
+.janela button:hover { background: #ffffff18; }
+.janela .fechar:hover { background: #c42b1c; }
+
+.tela { min-height: 0; min-width: 0; display: flex; gap: 16px; padding: 4px 16px 16px; animation: entra .45s cubic-bezier(.2,.8,.2,1); }
+@keyframes entra { from { opacity: 0; transform: translateY(14px); } }
+.coluna { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 12px; }
+.rolagem { overflow-y: auto; scrollbar-width: thin; scrollbar-color: #ffffff2b transparent; }
+
+/* progresso */
+.progresso { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.meta { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: 20px; background: var(--chapa); border: 1px solid var(--linha); text-align: left; transition: transform .25s var(--mola), border-color .25s; }
+.meta:hover { transform: translateY(-3px); }
+.meta[aria-pressed="true"] { border-color: var(--cor); box-shadow: inset 0 -3px var(--cor); }
+.meta .anelzinho > svg:not(.ic) { width: 44px; height: 44px; transform: rotate(-90deg); flex-shrink: 0; }
+.meta circle { fill: none; stroke-width: 5; stroke: #ffffff14; }
+.meta circle + circle { stroke: var(--cor); stroke-linecap: round; stroke-dasharray: 113; stroke-dashoffset: 113; transition: stroke-dashoffset 1.2s cubic-bezier(.2,.8,.2,1); }
+.meta b { display: block; font: 700 18px var(--titulo); line-height: 1.1; }
+.meta span { color: var(--suave); font-size: 12px; }
+.filtros { display: flex; gap: 8px; flex-wrap: wrap; }
+.campo { padding: 7px 14px; border-radius: 99px; border: 1px solid var(--linha); background: var(--chapa); }
+.filtros input { margin-left: auto; width: 200px; }
+
+/* cartas */
+.grade { list-style: none; margin: 0; padding: 6px 4px 20px; display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 12px; perspective: 900px; align-content: start; }
+.grade li { animation: cai .5s var(--mola) both; animation-delay: calc(var(--i) * 28ms); }
+@keyframes cai { from { opacity: 0; transform: translateY(22px) scale(.9); } }
+.carta { --a: #888; --b: #888; --mx: 50%; --my: 50%; --rx: 0deg; --ry: 0deg; position: relative; overflow: hidden; width: 100%; height: 176px; border-radius: 22px; display: grid; justify-items: center; align-content: end; padding-bottom: 10px;
+  background: linear-gradient(165deg, color-mix(in oklab, var(--a) 44%, #161722), color-mix(in oklab, var(--b) 16%, #13141d) 70%);
+  border: 1px solid color-mix(in oklab, var(--a) 40%, transparent); transform: rotateX(var(--rx)) rotateY(var(--ry)); transition: transform .18s ease-out, box-shadow .25s; }
+.carta::before { content: attr(data-n); position: absolute; top: -8px; left: 6px; font: 800 32px var(--titulo); color: #ffffff12; }
+.carta::after { content: ""; position: absolute; inset: 0; opacity: 0; transition: opacity .25s; pointer-events: none;
+  background: radial-gradient(140px at var(--mx) var(--my), #ffffff55, transparent 60%), conic-gradient(from 0deg at var(--mx) var(--my), #ff6ec733, #6ee7ff33, #f4c56233, #9cff6e33, #ff6ec733); mix-blend-mode: screen; }
+.carta:hover { box-shadow: 0 14px 30px color-mix(in oklab, var(--a) 40%, transparent); }
+.carta:hover::after { opacity: .8; }
+.carta[aria-pressed="true"] { border: 2px solid var(--ouro); }
+.carta img { width: 96px; height: 96px; margin-bottom: -6px; filter: drop-shadow(0 8px 4px #0007); transition: transform .3s var(--mola); }
+.carta:hover img { transform: translateY(-8px) scale(1.14); }
+.carta b { font: 500 12px var(--titulo); }
+.pontos { display: flex; gap: 4px; margin-top: 3px; }
+.joia { position: absolute; top: 9px; right: 9px; width: 11px; height: 11px; transform: rotate(45deg); border-radius: 3px; border: 1.5px solid #ffffff55; }
+.joia.e3 { background: var(--ouro); border-color: #fff3c9; box-shadow: 0 0 10px var(--ouro); }
+.joia.e2 { background: #cfd4e8; }
+.joia.e1 { background: linear-gradient(90deg, #cfd4e8 50%, transparent 50%); }
+.modo .carta.e0 img, .modo .carta.e0 b { filter: brightness(0); }
+.modo .carta.e0 img { filter: brightness(0) drop-shadow(0 0 2px #ffffffaa); }
+.modo .carta.e0 b { filter: blur(5px); }
+.modo .carta.e1 img { filter: grayscale(1) drop-shadow(0 8px 4px #0007); }
+
+/* painel com habitat */
+.painel { width: 408px; flex-shrink: 0; display: flex; flex-direction: column; min-height: 0; background: var(--chapa); border: 1px solid var(--linha); border-radius: 30px; overflow: hidden; }
+.habitat { position: relative; height: 270px; flex-shrink: 0; overflow: hidden;
+  background: linear-gradient(180deg, color-mix(in oklab, var(--t2) 30%, #0d1020), color-mix(in oklab, var(--t1) 55%, #1b2030)); }
+.habitat canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.morro { position: absolute; left: -20%; right: -20%; bottom: 0; border-radius: 50% 50% 0 0; }
+.morro.a { height: 98px; background: color-mix(in oklab, var(--t1) 38%, #11131c); transform: translateX(-12%); }
+.morro.b { height: 74px; background: color-mix(in oklab, var(--t1) 24%, #10111a); transform: translateX(14%); }
+.marcaDagua { position: absolute; top: 30px; width: 100%; text-align: center; font: 800 54px var(--titulo); color: #ffffff14; white-space: nowrap; animation: desliza .7s cubic-bezier(.2,.8,.2,1); }
+@keyframes desliza { from { opacity: 0; transform: translateX(60px); } }
+.anel { position: absolute; left: 50%; bottom: 36px; width: 190px; height: 52px; margin-left: -95px; border-radius: 50%; border: 2px dashed #ffffff55; animation: pulsa 3s ease-in-out infinite; }
+@keyframes pulsa { 50% { transform: scale(1.08); opacity: .5; } }
+.bicho { position: absolute; left: 50%; bottom: 40px; width: 192px; height: 192px; margin-left: -96px; animation: surge .6s var(--mola); }
+.bicho img { width: 100%; height: 100%; filter: drop-shadow(0 10px 6px #0008); animation: respira 2.6s ease-in-out infinite; transform-origin: 50% 85%; }
+.bicho.pulo img { animation: pulo .6s ease-out; }
+@keyframes respira { 50% { transform: scale(1.03, .96) translateY(3px); } }
+@keyframes pulo { 25% { transform: scale(1.12, .84); } 55% { transform: translateY(-36px) scale(.94, 1.08); } 80% { transform: scale(1.08, .9); } }
+@keyframes surge { from { transform: scale(.2); opacity: 0; } }
+.placa { position: absolute; left: 14px; right: 14px; bottom: 8px; display: flex; align-items: end; justify-content: space-between; gap: 8px; }
+.placa h2 { font-size: 21px; line-height: 1; text-shadow: 0 2px 8px #000a; }
+.placa small { color: #ffffffb0; font-weight: 800; }
+.etiquetas { display: flex; gap: 5px; }
+.tipo { --c: #888; display: inline-flex; align-items: center; gap: 5px; padding: 3px 11px; border-radius: 99px; background: color-mix(in oklab, var(--c) 62%, #0c0d14); border: 1px solid var(--c); font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .05em; }
+.abas { position: relative; display: grid; grid-template-columns: repeat(4, 1fr); margin: 12px 14px 0; padding: 4px; border-radius: 99px; background: #00000050; }
+.abas button { position: relative; z-index: 1; padding: 6px 0; font-weight: 800; font-size: 13px; color: var(--suave); transition: color .25s; }
+.abas button[aria-selected="true"] { color: #fff; }
+.abas .marcador { position: absolute; top: 4px; bottom: 4px; left: 4px; width: calc(25% - 2px); border-radius: 99px; background: color-mix(in oklab, var(--t1) 65%, #252739); transition: transform .4s var(--mola); }
+.corpo { flex: 1; padding: 14px; }
+.bloco { background: var(--chapa2); border: 1px solid var(--linha); border-radius: 20px; padding: 14px; margin-bottom: 12px; animation: entra .5s cubic-bezier(.2,.8,.2,1) both; }
+.bloco:nth-child(2) { animation-delay: .07s; } .bloco:nth-child(3) { animation-delay: .14s; } .bloco:nth-child(n+4) { animation-delay: .2s; }
+.bloco h3 { font-size: 12px; letter-spacing: .04em; margin-bottom: 8px; color: color-mix(in oklab, var(--t1) 45%, #fff); }
+.trio { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; text-align: center; }
+.trio div { background: #00000040; border-radius: 14px; padding: 8px 4px; }
+.trio b { display: block; font: 700 13px var(--titulo); }
+.trio span { color: var(--suave); font-size: 11px; }
+.radar { width: 100%; height: 230px; }
+.radar polygon.g { fill: none; stroke: var(--linha); }
+.radar polygon.v { fill: color-mix(in oklab, var(--t1) 45%, transparent); stroke: color-mix(in oklab, var(--t1) 60%, #fff); stroke-width: 2; transform-origin: 160px 115px; animation: abre .8s var(--mola); }
+@keyframes abre { from { transform: scale(0) rotate(-60deg); } }
+.radar text { fill: var(--suave); font-size: 11px; font-weight: 700; text-anchor: middle; }
+.radar text b, .radar tspan { fill: #fff; font: 700 14px var(--titulo); }
+.fila { display: flex; flex-wrap: wrap; gap: 6px; }
+.trilha { display: flex; align-items: center; justify-content: space-between; }
+.estagio { width: 92px; padding: 8px 0; display: grid; justify-items: center; border-radius: 50%/38%; background: radial-gradient(#ffffff1f, transparent 70%); font-weight: 800; transition: transform .3s var(--mola); }
+.estagio:hover { transform: scale(1.12) translateY(-4px); }
+.estagio img { width: 74px; height: 74px; }
+.caminho { flex: 1; text-align: center; font-size: 11px; color: var(--suave); }
+.caminho i { display: block; height: 3px; margin-top: 4px; background: repeating-linear-gradient(90deg, var(--t1) 0 8px, transparent 8px 14px); animation: corre .7s linear infinite; }
+@keyframes corre { to { background-position: 14px 0; } }
+.golpe { --c: #888; display: grid; grid-template-columns: 34px 1fr auto 38px; gap: 8px; align-items: center; padding: 9px 10px; margin-bottom: 6px; border-radius: 14px; border-left: 4px solid var(--c); background: linear-gradient(90deg, color-mix(in oklab, var(--c) 28%, #161826), var(--chapa2) 65%); animation: lado .45s cubic-bezier(.2,.8,.2,1) both; animation-delay: calc(var(--i) * 45ms); transition: transform .2s; }
+.golpe:hover { transform: translateX(5px); }
+@keyframes lado { from { opacity: 0; transform: translateX(30px); } }
+.golpe em { font-style: normal; color: var(--suave); }
+.golpe b:last-child { text-align: right; font: 700 13px var(--titulo); }
+.local { display: flex; justify-content: space-between; align-items: center; padding: 10px 4px; border-bottom: 1px solid var(--linha); }
+
+/* boxes */
+.caixa { background: var(--chapa); border: 1px solid var(--linha); border-radius: 28px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+.caixa header { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.caixa h2 { font-size: 15px; }
+.paginador { display: flex; align-items: center; justify-content: space-between; padding: 4px; border-radius: 99px; background: #00000050; }
+.paginador button { width: 30px; height: 30px; border-radius: 50%; background: #ffffff14; transition: transform .2s var(--mola); }
+.paginador button:hover { transform: scale(1.15); }
+.parede { display: grid; grid-template-columns: repeat(6, 1fr); gap: 5px; padding: 10px; border-radius: 20px;
+  background: radial-gradient(#ffffff17 1.5px, transparent 1.6px) 0 0 / 18px 18px, linear-gradient(160deg, var(--p1), var(--p2)); animation: fundo 14s linear infinite; }
+@keyframes fundo { to { background-position: 180px 180px, 0 0; } }
+.espaco { --c: #888; aspect-ratio: 1; min-width: 0; display: grid; place-items: center; border-radius: 16px; background: #0b0c1288; border: 2px solid transparent; transition: transform .2s var(--mola), border-color .2s, background .2s; }
+.espaco:not(:empty) { background: radial-gradient(circle at 50% 65%, color-mix(in oklab, var(--c) 60%, transparent), #0b0c1299 75%); }
+.espaco:hover { transform: scale(1.08); }
+.espaco img { width: 100%; max-width: 96px; transform: scale(1.35); }
+.par-caixas { display: flex; gap: 16px; }
+.par-caixas > .caixa { flex: 1; min-width: 0; }
+.jardim { position: relative; flex: 1; min-height: 130px; overflow: hidden; border-radius: 28px; border: 1px solid var(--linha); background: linear-gradient(180deg, #171a33 0%, #24345a 55%, #2f5a3a 55.5%, #1c3a28 100%); }
+.jardim::before { content: ""; position: absolute; right: 44px; top: 16px; width: 34px; height: 34px; border-radius: 50%; background: #fff3c9; box-shadow: 0 0 34px #fff3c9aa; }
+.jardim h3 { position: absolute; left: 18px; top: 12px; font-size: 15px; }
+.morador { position: absolute; bottom: calc(6px + var(--prof) * 30%); left: 0; width: 80px; height: 80px; z-index: calc(10 - var(--z)); animation: passeia var(--dur) linear var(--atraso) infinite alternate; }
+.morador img { width: 100%; height: 100%; animation: saltita .55s ease-in-out infinite alternate; filter: drop-shadow(0 5px 2px #0006); }
+@keyframes passeia { from { left: 1%; transform: scaleX(-1); } to { left: 90%; transform: scaleX(-1); } }
+@keyframes saltita { to { translate: 0 -5px; } }
+.espaco[aria-pressed="true"] { border-color: var(--ouro); }
+.espaco[aria-pressed="true"] img { animation: quica .5s ease-in-out infinite alternate; }
+@keyframes quica { to { transform: translateY(-7px); } }
+.escolhendo .espaco:empty { border: 2px dashed #f4c56299; animation: chama 1s ease-in-out infinite alternate; }
+@keyframes chama { to { background: #f4c56226; } }
+.voador { position: fixed; z-index: 9; width: 64px; height: 64px; pointer-events: none; }
+.faisca { position: fixed; z-index: 8; width: 8px; height: 8px; border-radius: 2px; pointer-events: none; }
+.painel.dados { width: 290px; }
+.dados .habitat { height: 230px; }
+.dados .bicho { width: 144px; height: 144px; margin-left: -72px; bottom: 48px; }
+.dados .placa h2 { font-size: 16px; }
+.ficha { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid var(--linha); }
+.ficha span { color: var(--suave); }
+
+dialog { width: 420px; padding: 20px; border: 1px solid var(--linha); border-radius: 28px; color: var(--texto); background: var(--chapa); }
+dialog[open] { animation: surge .35s var(--mola); }
+dialog::backdrop { background: #05060acc; backdrop-filter: blur(6px); }
+.opcao { display: flex; justify-content: space-between; align-items: center; gap: 14px; margin: 10px 0; padding: 12px 14px; border-radius: 18px; background: var(--chapa2); }
+.opcao small { display: block; color: var(--suave); }
+.chave { appearance: none; width: 46px; height: 26px; flex-shrink: 0; border-radius: 99px; background: #ffffff22; position: relative; cursor: pointer; transition: background .25s; }
+.chave::after { content: ""; position: absolute; width: 20px; height: 20px; top: 3px; left: 3px; border-radius: 50%; background: #fff; transition: transform .35s var(--mola); }
+.chave:checked { background: var(--t1); } .chave:checked::after { transform: translateX(20px); }
+.botao { width: 100%; padding: 10px; border-radius: 99px; background: color-mix(in oklab, var(--t1) 60%, #222); font-weight: 800; }
+
+.parado *, .parado *::before, .parado *::after { animation: none !important; transition: none !important; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="app">
+  <nav class="trilho">
+    <button class="marca" id="marca" aria-label="PokeChest"></button>
+    <button class="nav" data-tela="dex" aria-current="page"><span data-ic="dex"></span>Pokédex</button>
+    <button class="nav" data-tela="boxes"><span data-ic="boxes"></span>Boxes</button>
+  </nav>
+  <header class="topo">
+    <span class="t">PokeChest</span><small>seu baú vivo</small>
+    <div class="janela">
+      <button id="abrirConfig" aria-label="Configurações"><span data-ic="config"></span></button>
+      <button aria-label="Minimizar"><span data-ic="min"></span></button>
+      <button aria-label="Maximizar"><span data-ic="max"></span></button>
+      <button class="fechar" aria-label="Fechar"><span data-ic="x"></span></button>
+    </div>
+  </header>
+
+  <main class="tela" id="dex">
+    <div class="coluna">
+      <div class="progresso" id="progresso"></div>
+      <div class="filtros">
+        <select class="campo" aria-label="Geração"><option>Todas as gerações</option></select>
+        <select class="campo" aria-label="Tipo"><option>Todos os tipos</option></select>
+        <input class="campo" type="search" id="busca" placeholder="Nome ou número" aria-label="Buscar">
+      </div>
+      <ul class="grade rolagem" id="grade"></ul>
+    </div>
+    <aside class="painel">
+      <div class="habitat" id="habitat"></div>
+      <div class="abas" role="tablist"><i class="marcador" id="marcador"></i>
+        <button role="tab" data-aba="0" aria-selected="true"><span data-ic="livro"></span>Sobre</button><button role="tab" data-aba="1" aria-selected="false"><span data-ic="hexa"></span>Atributos</button><button role="tab" data-aba="2" aria-selected="false"><span data-ic="golpe"></span>Golpes</button><button role="tab" data-aba="3" aria-selected="false"><span data-ic="mapa"></span>Jornada</button>
+      </div>
+      <div class="corpo rolagem" id="corpo"></div>
+    </aside>
+  </main>
+
+  <main class="tela" id="boxes" hidden>
+    <div class="coluna">
+    <div class="par-caixas"><div class="caixa">
+      <header><h2>Sword · Gus</h2><small>save</small></header>
+      <div class="paginador"><button aria-label="Box anterior">‹</button><b class="t">Box 1</b><button aria-label="Próxima box">›</button></div>
+      <div class="parede" id="parede0" style="--p1:#1d5c78;--p2:#1b2a55"></div>
+    </div>
+    <div class="caixa">
+      <header><h2>Cofre</h2><small id="guardados"></small></header>
+      <div class="paginador"><button aria-label="Box anterior">‹</button><b class="t">Cofre 1</b><button aria-label="Próxima box">›</button></div>
+      <div class="parede" id="parede1" style="--p1:#6e4a1e;--p2:#3a1d47"></div>
+    </div></div>
+    <div class="jardim" id="jardim"></div>
+    </div>
+    <aside class="painel dados rolagem" id="dados" style="display:block"></aside>
+  </main>
+</div>
+
+<dialog id="config">
+  <h2>Configurações</h2>
+  <label class="opcao"><span>Modo Pokémon<small>Não vistos em silhueta, não capturados sem cor</small></span><input type="checkbox" class="chave" id="modo"></label>
+  <label class="opcao"><span>Animações<small>Habitat, partículas e movimentos</small></span><input type="checkbox" class="chave" id="anima" checked></label>
+  <div class="opcao"><span>Sword · Gus<small>…\saves\sword\main</small></span><button class="campo">Remover</button></div>
+  <button class="botao">Adicionar save</button>
+  <form method="dialog" style="margin-top:8px"><button class="botao">Fechar</button></form>
+</dialog>
+
+<script>
+const SPRITE = (n) => `../web/public/sprites/${n}.png`;
+const COR = { Normal: "#9a9a8e", Planta: "#4cae4f", Fogo: "#ef7f22", Água: "#2c8ee8", Elétrico: "#e5bd12", Veneno: "#a54cc2", Voador: "#6fa8e8", Inseto: "#98b51f", Fantasma: "#8459bd", Psíquico: "#e0336f", Gelo: "#25c2d6", Dragão: "#7047d6", Sombrio: "#6d5a6e", Fada: "#e86cbc", Aço: "#7d8fb0", Lutador: "#c93a3a", Terrestre: "#cf9a2a" };
+// Partícula de cada habitat: forma, velocidade vertical (negativa sobe).
+const CLIMA = { Planta: ["folha", .5], Fogo: ["brasa", -.9], Água: ["bolha", -.6], Elétrico: ["raio", 0], Gelo: ["neve", .6], Fantasma: ["nevoa", -.25], Psíquico: ["anel", -.35], Dragão: ["estrela", -.2], Sombrio: ["estrela", .1], Fada: ["estrela", -.4] };
+// n, nome, tipos, atributos, situação (3 em posse, 2 capturado, 1 visto, 0 não visto)
+const DEX = [
+  [810, "Grookey", ["Planta"], [50,65,50,40,40,65], 3], [811, "Thwackey", ["Planta"], [70,85,70,55,60,80], 2], [812, "Rillaboom", ["Planta"], [100,125,90,60,70,85], 1],
+  [813, "Scorbunny", ["Fogo"], [50,71,40,40,40,69], 3], [816, "Sobble", ["Água"], [50,40,40,70,40,70], 3], [25, "Pikachu", ["Elétrico"], [35,55,40,50,50,90], 3],
+  [94, "Gengar", ["Fantasma","Veneno"], [60,65,60,130,75,110], 1], [6, "Charizard", ["Fogo","Voador"], [78,84,78,109,85,100], 3], [448, "Lucario", ["Lutador","Aço"], [70,110,70,115,70,90], 3],
+  [700, "Sylveon", ["Fada"], [95,65,65,110,130,60], 2], [149, "Dragonite", ["Dragão","Voador"], [91,134,95,100,100,80], 0], [197, "Umbreon", ["Sombrio"], [95,65,110,60,130,65], 3],
+  [282, "Gardevoir", ["Psíquico","Fada"], [68,65,65,125,115,80], 2], [131, "Lapras", ["Água","Gelo"], [130,85,80,85,95,60], 1], [471, "Glaceon", ["Gelo"], [65,60,110,130,95,65], 0],
+  [445, "Garchomp", ["Dragão","Terrestre"], [108,130,95,80,85,102], 3], [133, "Eevee", ["Normal"], [55,55,50,45,65,55], 2], [143, "Snorlax", ["Normal"], [160,110,65,65,110,30], 3],
+  [212, "Scizor", ["Inseto","Aço"], [70,130,100,55,80,65], 2], [376, "Metagross", ["Aço","Psíquico"], [80,135,130,95,90,70], 0],
+];
+const F = (d) => `<path class="f" d="${d}"/>`, S = (d) => `<path d="${d}" fill-rule="evenodd"/>`;
+const ICONES = {
+  dex: F("M6 2h11a3 3 0 0 1 3 3v14a3 3 0 0 1-3 3H6z") + S("M4 2h3v20H4a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1M13.500 6a4 4 0 1 1 0 8 4 4 0 0 1 0-8m0 2.200a1.800 1.800 0 1 0 0 3.600 1.800 1.800 0 0 0 0-3.600M10 17h7v2h-7z"),
+  boxes: F("M3 3h8v8H3zm10 10h8v8h-8z") + S("M17 2l5 5-5 5-5-5zM3 13h8v8H3z"),
+  config: F("M12 2l8.700 5v10L12 22l-8.700-5V7z") + S("M12 8a4 4 0 1 1 0 8 4 4 0 0 1 0-8m0 2.200a1.800 1.800 0 1 0 0 3.600 1.800 1.800 0 0 0 0-3.600"),
+  min: S("M4 11h16v2.500H4z"), max: S("M5 4h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1m1.500 2.500v11h11v-11z"),
+  x: S("M6 4l6 6 6-6 2 2-6 6 6 6-2 2-6-6-6 6-2-2 6-6-6-6z"),
+  livro: F("M3 5c3-2 6-2 8 0v15c-2-2-5-2-8 0z") + S("M13 5c2-2 5-2 8 0v15c-3-2-6-2-8 0z"),
+  hexa: F("M12 2l8.700 5v10L12 22l-8.700-5V7z") + S("M12 6l5 4-1.500 6H8L7 11z"),
+  golpe: F("M4 20 9 9l3 3zm8 2 2-8 3 2z") + S("M21 2l-4 9-2-2-7 9 3-10 2 2z"),
+  mapa: F("M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3z") + S("M15 5a4 4 0 0 1 4 4c0 3-4 7-4 7s-4-4-4-7a4 4 0 0 1 4-4m0 2.500a1.500 1.500 0 1 0 0 3 1.500 1.500 0 0 0 0-3"),
+  olho: F("M12 5c5 0 9 4 10 7-1 3-5 7-10 7S3 15 2 12c1-3 5-7 10-7") + S("M12 8a4 4 0 1 1 0 8 4 4 0 0 1 0-8"),
+  selo: F("M12 2l8.700 5v10L12 22l-8.700-5V7z") + S("M10.500 16.500 6.500 12.500 8.300 10.700l2.200 2.200 5.200-5.200 1.800 1.800z"),
+  mochila: F("M5 9a7 7 0 0 1 14 0v11a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2z") + S("M9 2h6v3h-2V4h-2v1H9zM8 13h8v5H8zm2 2v1h4v-1z"),
+  regua: F("M3 16 16 3l5 5L8 21z") + S("M7 14l2 2-1 1-2-2zm3-3 3 3-1 1-3-3zm3-3 2 2-1 1-2-2zm3-3 3 3-1 1-3-3z"),
+  peso: F("M5 8h14l3 14H2z") + S("M12 2a4 4 0 0 1 3 6.700V10H9V8.700A4 4 0 0 1 12 2m0 2.500a1.500 1.500 0 1 0 0 3 1.500 1.500 0 0 0 0-3"),
+  alvo: F("M12 2a10 10 0 1 1 0 20 10 10 0 0 1 0-20") + S("M12 6a6 6 0 1 1 0 12 6 6 0 0 1 0-12m0 2.500a3.500 3.500 0 1 0 0 7 3.500 3.500 0 0 0 0-7m0 2a1.500 1.500 0 1 1 0 3 1.500 1.500 0 0 1 0-3"),
+  faisca: F("M19 14l1.200 3 3 1-3 1.200L19 22l-1.200-2.800-3-1.200 3-1zM5 2l1 2.500L8.500 5.500 6 6.500 5 9 4 6.500 1.500 5.500 4 4.500z") + S("M12 4l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"),
+  ovo: F("M12 2c4 0 8 7 8 12a8 8 0 0 1-16 0c0-5 4-12 8-12") + S("M7 12l3 2 2-3 2 3 3-2-1 5H8z"),
+  Planta: F("M21 3C11 3 4 8 4 15c0 2 1 4 1 4s3 2 7 1c7-2 10-9 9-17") + S("M3 22c2-7 7-11 13-14-5 4-8 8-11 15z"),
+  Fogo: S("M12 1c1 5 8 7 8 14a8 8 0 0 1-16 0c0-3 1-5 3-7 0 2 1 4 3 4-2-5 0-8 2-11") + F("M12 13c3 2 4 4 4 6a4 4 0 0 1-8 0c0-2 2-3 4-6"),
+  Água: S("M12 1s8 9 8 14a8 8 0 0 1-16 0c0-5 8-14 8-14") + F("M7 15h2.500a3 3 0 0 0 3 3v2.500A5.500 5.500 0 0 1 7 15"),
+  Elétrico: S("M14 1 4 14h6l-2 9 12-14h-7z"),
+  Veneno: F("M12 2a9 8 0 0 0-5 14.500V21h10v-4.500A9 8 0 0 0 12 2") + S("M8.500 8a2.500 2.500 0 1 1 0 5 2.500 2.500 0 0 1 0-5m7 0a2.500 2.500 0 1 1 0 5 2.500 2.500 0 0 1 0-5M11 15h2v3h-2z"),
+  Voador: S("M2 14C5 5 13 2 23 4c-2 3-5 4-8 4 2 1 4 1 6 1-2 4-6 5-10 4 1 2 3 2 5 2-4 4-10 4-14-1"),
+  Fantasma: F("M12 1a9 9 0 0 0-9 9v13l3-3 3 3 3-3 3 3 3-3 3 3V10a9 9 0 0 0-9-9") + S("M8.500 8a2 2.500 0 1 1 0 5 2 2.500 0 0 1 0-5m7 0a2 2.500 0 1 1 0 5 2 2.500 0 0 1 0-5"),
+  Psíquico: F("M12 2a10 10 0 1 1 0 20 10 10 0 0 1 0-20") + S("M12 5a7 7 0 0 1 0 14 5.500 5.500 0 0 1 0-11 4 4 0 0 1 0 8 2.500 2.500 0 0 1 0-5v2.500a1 1 0 0 0 0 1 2 2 0 0 0 0-4 3.500 3.500 0 0 0 0 8 5 5 0 0 0 0-11z"),
+  Gelo: S("M11 1h2v5l3-2 1 1.700-4 2.800v2.200l2-1.100.4-4.800 2 .2-.3 3.6 4.3-2.5 1 1.700-4.300 2.500 3.200 1.500-.8 1.800L16 11.600l-2 1.100 2 1.100 4.500-2 .8 1.800-3.200 1.500 4.300 2.500-1 1.700-4.300-2.500.3 3.600-2 .2-.4-4.800-2-1.100v2.200l4 2.800-1 1.700-3-2V23h-2v-4.600l-3 2-1-1.700 4-2.800v-2.200l-2 1.100-.4 4.800-2-.2.300-3.600L4.300 18.300l-1-1.700 4.300-2.500-3.200-1.500.8-1.800 4.500 2 2-1.100-2-1.100-4.500 2-.8-1.800 3.200-1.500L3.300 6.800l1-1.700 4.300 2.500-.3-3.6 2-.2.4 4.800 2 1.100V7.500L8.700 4.700 9.700 3l1.300 2z"),
+  Dragão: F("M3 21c3-8 8-12 14-13-2 5-6 10-14 13") + S("M22 2l-5 12-2-5-5-2zM2 8l8 2 1 4-4-1z"),
+  Sombrio: S("M13 2a10 10 0 1 0 9 14A8 8 0 0 1 13 2") + F("M18 4l1 2.500 2.500 1L19 8.500 18 11l-1-2.500-2.500-1L17 6.500z"),
+  Fada: S("M12 1c1 7 4 10 11 11-7 1-10 4-11 11-1-7-4-10-11-11 7-1 10-4 11-11") + F("M20 2l.7 2.3L23 5l-2.3.7L20 8l-.7-2.3L17 5l2.3-.7z"),
+  Aço: F("M12 1l9.500 5.500v11L12 23l-9.500-5.500v-11z") + S("M12 7a5 5 0 1 1 0 10 5 5 0 0 1 0-10m0 3a2 2 0 1 0 0 4 2 2 0 0 0 0-4"),
+  Terrestre: F("M1 20 8 7l5 9z") + S("M8 20l8-12 7 12z"),
+  Lutador: F("M5 12h14v6a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4z") + S("M5 4h3v7H5zm4-2h3v9H9zm4 0h3v9h-3zm4 3h3v7h-3z"),
+  Inseto: F("M3 8l5 3-5 2zm18 0-5 3 5 2zM4 18l4-3 1 2zm16 0-4-3-1 2z") + S("M12 6c4 0 5 3 5 8s-2 8-5 8-5-3-5-8 1-8 5-8M8 2l3 3-1.500 1L7 3zm8 0 1 1-2.500 3L13 5z"),
+  Normal: F("M12 2a10 10 0 1 1 0 20 10 10 0 0 1 0-20") + S("M12 7a5 5 0 1 1 0 10 5 5 0 0 1 0-10"),
+};
+const ic = (nome) => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${ICONES[nome]}</svg>`;
+document.querySelectorAll("[data-ic]").forEach((e) => e.outerHTML = ic(e.dataset.ic));
+/* marca: portal */
+const MARCA = `<g class="orbita"><path d="M24 4a20 20 0 0 1 20 20h-7a13 13 0 0 0-13-13z" fill="var(--t1)"/><path d="M24 44A20 20 0 0 1 4 24h7a13 13 0 0 0 13 13z" fill="var(--ouro)"/></g><path d="M24 14c1 7 3 9 10 10-7 1-9 3-10 10-1-7-3-9-10-10 7-1 9-3 10-10" fill="#fff"/>`;
+document.getElementById("marca").innerHTML = `<svg viewBox="0 0 48 48" width="50" height="50">${MARCA}</svg>`;
+const $ = (id) => document.getElementById(id);
+const num = (n) => "#" + String(n).padStart(4, "0");
+const chip = (t) => `<span class="tipo" style="--c:${COR[t]}">${ic(t)}${t}</span>`;
+const animado = () => !document.body.classList.contains("parado") && !matchMedia("(prefers-reduced-motion: reduce)").matches;
+let atual = DEX[0], aba = 0, filtro = 0;
+
+function tema(p) {
+  const r = document.documentElement.style;
+  r.setProperty("--t1", COR[p[2][0]]); r.setProperty("--t2", COR[p[2][1] ?? p[2][0]]);
+}
+
+const habitat = (p) => `<div class="marcaDagua">${p[1]}</div><canvas data-clima="${p[2][0]}"></canvas><i class="morro a"></i><i class="morro b"></i><i class="anel"></i>
+  <button class="bicho" aria-label="Fazer ${p[1]} pular"><img src="${SPRITE(p[0])}" alt="${p[1]}"></button>
+  <div class="placa"><div><small>${num(p[0])}</small><h2>${p[1]}</h2></div><div class="etiquetas">${p[2].map(chip).join("")}</div></div>`;
+
+/* partículas: um laço só para todos os canvas visíveis */
+const sementes = Array.from({ length: 30 }, () => ({ x: Math.random(), y: Math.random(), s: Math.random(), f: Math.random() * 6.28 }));
+function quadro(ms) {
+  requestAnimationFrame(quadro);
+  if (!animado()) return;
+  for (const c of document.querySelectorAll("canvas")) {
+    if (!c.offsetParent) continue;
+    if (c.width !== c.clientWidth) { c.width = c.clientWidth; c.height = c.clientHeight; }
+    const g = c.getContext("2d"), [forma, vy] = CLIMA[c.dataset.clima] ?? ["estrela", -.25], t = ms / 1000;
+    g.clearRect(0, 0, c.width, c.height);
+    for (const p of sementes) {
+      const y = (((p.y + t * vy * .12 * (.5 + p.s)) % 1) + 1) % 1 * c.height;
+      const x = p.x * c.width + Math.sin(t * (.6 + p.s) + p.f) * 18;
+      const r = 2 + p.s * 4;
+      g.save(); g.translate(x, y); g.globalAlpha = .35 + .5 * p.s;
+      g.fillStyle = g.strokeStyle = "#fff";
+      if (forma === "folha") { g.rotate(t * (p.s - .5) * 3 + p.f); g.fillStyle = "#b9f27c"; g.beginPath(); g.ellipse(0, 0, r * 1.6, r * .7, 0, 0, 6.29); g.fill(); }
+      else if (forma === "brasa") { g.fillStyle = p.s > .5 ? "#ffd166" : "#ff7b3d"; g.shadowBlur = 10; g.shadowColor = "#ff7b3d"; g.fillRect(-r / 3, -r / 3, r * .7, r * .7); }
+      else if (forma === "bolha" || forma === "anel") { g.lineWidth = 1.4; g.beginPath(); g.arc(0, 0, r * 1.3, 0, 6.29); g.stroke(); }
+      else if (forma === "raio") { if (Math.sin(t * 7 + p.f * 9) > .82) { g.strokeStyle = "#ffe866"; g.lineWidth = 2; g.beginPath(); g.moveTo(0, -r * 3); g.lineTo(r, 0); g.lineTo(-r, 0); g.lineTo(0, r * 3); g.stroke(); } }
+      else if (forma === "nevoa") { g.globalAlpha = .08; g.beginPath(); g.arc(0, 0, r * 8, 0, 6.29); g.fill(); }
+      else if (forma === "neve") { g.beginPath(); g.arc(0, 0, r * .6, 0, 6.29); g.fill(); }
+      else { g.globalAlpha *= .5 + .5 * Math.sin(t * 2 + p.f); g.rotate(.785); g.fillRect(-r / 2, -r / 2, r, r); }
+      g.restore();
+    }
+  }
+}
+requestAnimationFrame(quadro);
+
+function radar(v) {
+  const nomes = ["PS", "Atq", "Def", "Vel", "Def.E", "Atq.E"], ordem = [0, 1, 2, 5, 4, 3];
+  const ponto = (i, r) => { const a = (i * 60 - 90) * Math.PI / 180; return [160 + Math.cos(a) * r, 115 + Math.sin(a) * r]; };
+  const forma = (rs) => rs.map((r, i) => ponto(i, r).join()).join(" ");
+  return `<svg class="radar" viewBox="0 0 320 236">${[80, 55, 30].map((r) => `<polygon class="g" points="${forma(Array(6).fill(r))}"/>`).join("")}
+    <polygon class="v" points="${forma(ordem.map((k) => Math.min(80, v[k] / 140 * 80)))}"/>
+    ${ordem.map((k, i) => { const [x, y] = ponto(i, 100); return `<text x="${x}" y="${y}">${nomes[i]} <tspan>${v[k]}</tspan></text>`; }).join("")}</svg>`;
+}
+
+const ICONE_BLOCO = { "Registro de campo": "livro", Habilidades: "faisca", Criação: "ovo", "Perfil de atributos": "hexa", "Fraco contra": "golpe", "Resiste a": "selo", "Linha evolutiva": "faisca", "Onde encontrar": "mapa", Exemplar: "dex", Atributos: "hexa" };
+const bloco = (titulo, html) => `<div class="bloco"><h3>${ICONE_BLOCO[titulo] ? ic(ICONE_BLOCO[titulo]) : ""}${titulo}</h3>${html}</div>`;
+const trio = (itens) => `<div class="trio">${itens.map(([v, r, i]) => `<div>${i ? ic(i) : ""}<b>${v}</b><span>${r}</span></div>`).join("")}</div>`;
+const golpe = (i, nv, nome, t, poder) => `<div class="golpe" style="--c:${COR[t]};--i:${i}"><em>${nv}</em><b>${nome}</b>${chip(t)}<b>${poder}</b></div>`;
+
+const ABAS = [
+  (p) => bloco("Registro de campo", "Marca o ritmo por onde passa e costuma observar antes de se aproximar. <small style='color:var(--suave)'>(texto de exemplo)</small>")
+    + trio([["0,3 m", "altura", "regua"], ["5,0 kg", "peso", "peso"], ["45", "captura", "alvo"]])
+    + "<br>" + bloco("Habilidades", `<div class="fila"><span class="campo">Overgrow</span><span class="campo" style="border-color:var(--ouro)">✦ Grassy Surge</span></div>`)
+    + bloco("Criação", trio([["87,5%", "♂ macho", "faisca"], ["Campo", "grupo de ovo", "ovo"], ["20", "ciclos", "ovo"]])),
+  (p) => bloco("Perfil de atributos", radar(p[3]) + trio([[p[3].reduce((a, b) => a + b), "total"], ["1 Atq", "EVs"], ["62", "exp. base"]]))
+    + bloco("Fraco contra", `<div class="fila">${["Voador", "Veneno", "Inseto", "Fogo", "Gelo"].map(chip).join("")}</div>`)
+    + bloco("Resiste a", `<div class="fila">${["Terrestre", "Água", "Planta", "Elétrico"].map(chip).join("")}</div>`),
+  () => [["1", "Scratch", "Normal", 40], ["1", "Growl", "Normal", "—"], ["6", "Branch Poke", "Planta", 40], ["8", "Taunt", "Sombrio", "—"], ["12", "Razor Leaf", "Planta", 55], ["17", "Screech", "Normal", "—"], ["20", "Knock Off", "Sombrio", 65], ["24", "Slam", "Normal", 80]]
+    .map((g, i) => golpe(i, ...g)).join(""),
+  () => bloco("Linha evolutiva", `<div class="trilha">${DEX.slice(0, 3).map((e, i) => `${i ? `<div class="caminho">Nv. ${i === 1 ? 16 : 35}<i></i></div>` : ""}<button class="estagio" data-ir="${i}"><img src="${SPRITE(e[0])}" alt="">${e[1]}</button>`).join("")}</div>`)
+    + bloco("Onde encontrar", `<div class="local"><b>Slumbering Weald</b><span class="campo">Nv. 5</span></div><div class="local"><b>Postwick</b><span class="campo">Nv. 3–6</span></div>`),
+];
+
+function mostrarAba() { $("corpo").innerHTML = ABAS[aba](atual); $("corpo").scrollTop = 0; $("marcador").style.transform = `translateX(${aba * 100}%)`; }
+function selecionar(p) {
+  atual = p; tema(p);
+  $("habitat").innerHTML = habitat(p);
+  mostrarAba();
+  document.querySelectorAll(".carta").forEach((c) => c.setAttribute("aria-pressed", c.dataset.p === p[1]));
+}
+
+function grade() {
+  const termo = $("busca").value.toLowerCase();
+  const lista = DEX.filter((p) => p[4] >= filtro && (p[1].toLowerCase().includes(termo) || String(p[0]) === termo));
+  $("grade").innerHTML = lista.map((p, i) => `<li style="--i:${i}"><button class="carta e${p[4]}" data-p="${p[1]}" data-n="${p[0]}" aria-pressed="${p === atual}" style="--a:${COR[p[2][0]]};--b:${COR[p[2][1] ?? p[2][0]]}">
+    <i class="joia e${p[4]}"></i><img src="${SPRITE(p[0])}" alt=""><b>${p[1]}</b><span class="pontos">${p[2].map((t) => `<span style="--c:${COR[t]}" title="${t}">${ic(t)}</span>`).join("")}</span></button></li>`).join("");
+}
+
+function progresso() {
+  $("progresso").innerHTML = [["Vistos", 1, "#8fd3ff", "olho"], ["Capturados", 2, "#cfd4e8", "selo"], ["Em posse", 3, "#f4c562", "mochila"]].map(([nome, nivel, cor, icone]) => {
+    const total = DEX.filter((p) => p[4] >= nivel).length;
+    return `<button class="meta" data-filtro="${nivel}" aria-pressed="false" style="--cor:${cor}"><span class="anelzinho">${ic(icone)}<svg viewBox="0 0 44 44"><circle cx="22" cy="22" r="18"/><circle cx="22" cy="22" r="18" data-fim="${113 - 113 * total / DEX.length}"/></svg></span><div><b>${total}<span> / ${DEX.length}</span></b><span>${nome}</span></div></button>`;
+  }).join("");
+  setTimeout(() => document.querySelectorAll("[data-fim]").forEach((c) => c.style.strokeDashoffset = c.dataset.fim), 60);
+}
+
+/* boxes */
+const paredes = [Array(30).fill(null), Array(30).fill(null)];
+DEX.slice(0, 16).forEach((p, i) => paredes[0][i] = p);
+DEX.slice(8, 14).forEach((p, i) => paredes[1][i] = p);
+let escolhido = null, voando = false;
+
+function caixas() {
+  paredes.forEach((lista, k) => $("parede" + k).innerHTML = lista.map((p, i) => p
+    ? `<button class="espaco" data-e="${k}-${i}" style="--c:${COR[p[2][0]]}" aria-label="${p[1]}" aria-pressed="${escolhido === `${k}-${i}`}"><img src="${SPRITE(p[0])}" alt="${p[1]}"></button>`
+    : `<button class="espaco" data-e="${k}-${i}" aria-label="Vazio"></button>`).join(""));
+  $("guardados").textContent = `${paredes[1].filter(Boolean).length} guardados`;
+  $("boxes").classList.toggle("escolhendo", escolhido !== null);
+  jardim();
+}
+/* quem está no cofre passeia pelo jardim */
+let moradores = "";
+function jardim() {
+  const lista = paredes[1].filter(Boolean).slice(0, 8), chave = lista.map((p) => p[0]).join();
+  if (chave === moradores) return;
+  moradores = chave;
+  $("jardim").innerHTML = `<h3>Jardim do cofre</h3>` + lista.map((p, i) =>
+    `<div class="morador" style="--dur:${14 + (i * 7) % 11}s;--atraso:-${(i * 5.3) % 17}s;--prof:${(i % 3) / 3};--z:${i % 3}"><img src="${SPRITE(p[0])}" alt="${p[1]}" style="animation-delay:-${i * .13}s"></div>`).join("");
+}
+function ficha(p) {
+  tema(p);
+  $("dados").innerHTML = `<div class="habitat">${habitat(p)}</div><div style="padding:12px">` + bloco("Exemplar", [["Nível", 24], ["Natureza", "Adamant"], ["Item", "Nenhum"], ["Treinador", "Gus"]].map(([r, v]) => `<div class="ficha"><span>${r}</span><b>${v}</b></div>`).join(""))
+    + bloco("Atributos", radar(p[3])) + "</div>";
+}
+
+function faiscas(alvo, cor) {
+  const r = alvo.getBoundingClientRect();
+  for (let i = 0; i < 14; i++) {
+    const f = document.createElement("i"), a = i / 14 * 6.28;
+    f.className = "faisca"; f.style.cssText = `left:${r.x + r.width / 2}px;top:${r.y + r.height / 2}px;background:${i % 2 ? cor : "#fff"}`;
+    document.body.append(f);
+    f.animate([{ transform: "none", opacity: 1 }, { transform: `translate(${Math.cos(a) * 55}px,${Math.sin(a) * 55}px) rotate(200deg) scale(.2)`, opacity: 0 }], { duration: 550, easing: "cubic-bezier(.2,.8,.2,1)" }).onfinish = () => f.remove();
+  }
+}
+
+/* o Pokémon voa em arco de um espaço ao outro */
+function mover(de, para) {
+  const [a, i] = de.split("-"), [b, j] = para.split("-"), p = paredes[a][i];
+  const origem = document.querySelector(`[data-e="${de}"] img`), destino = document.querySelector(`[data-e="${para}"]`);
+  const fim = () => {
+    paredes[b][j] = p; paredes[a][i] = null; escolhido = null; voando = false; caixas();
+    const novo = document.querySelector(`[data-e="${para}"]`);
+    if (animado()) { faiscas(novo, COR[p[2][0]]); novo.animate([{ transform: "scale(1.3,.7)" }, { transform: "scale(.9,1.12)" }, { transform: "none" }], 380); }
+    $("marca").classList.remove("recebendo");
+  };
+  if (!animado()) return fim();
+  voando = true;
+  if (b === "1") $("marca").classList.add("recebendo");
+  const de1 = origem.getBoundingClientRect(), ate = destino.getBoundingClientRect(), v = origem.cloneNode();
+  v.className = "voador"; v.style.cssText = `left:${de1.x}px;top:${de1.y}px;width:${de1.width}px;height:${de1.height}px`;
+  document.body.append(v); origem.style.visibility = "hidden";
+  const dx = ate.x + ate.width / 2 - de1.x - de1.width / 2, dy = ate.y + ate.height / 2 - de1.y - de1.height / 2;
+  v.animate([{ transform: "none" }, { transform: `translate(${dx / 2}px,${dy / 2 - 120}px) scale(1.6) rotate(${dx > 0 ? 12 : -12}deg)`, offset: .5 }, { transform: `translate(${dx}px,${dy}px)` }],
+    { duration: 620, easing: "cubic-bezier(.45,.05,.35,1)" }).onfinish = () => { v.remove(); fim(); };
+}
+
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("button");
+  if (!b) return;
+  const d = b.dataset;
+  if (d.p) selecionar(DEX.find((p) => p[1] === d.p));
+  if (d.aba) { aba = Number(d.aba); document.querySelectorAll("[data-aba]").forEach((x) => x.setAttribute("aria-selected", x === b)); mostrarAba(); }
+  if (d.ir) selecionar(DEX[d.ir]);
+  if (d.filtro) { filtro = filtro === Number(d.filtro) ? 0 : Number(d.filtro); document.querySelectorAll(".meta").forEach((x) => x.setAttribute("aria-pressed", Number(x.dataset.filtro) === filtro)); grade(); }
+  if (d.tela) {
+    ["dex", "boxes"].forEach((t) => $(t).hidden = t !== d.tela);
+    document.querySelectorAll("[data-tela]").forEach((x) => x.toggleAttribute("aria-current", x === b));
+    if (d.tela === "boxes") ficha(paredes[0].find(Boolean)); else tema(atual);
+  }
+  if (b.classList.contains("bicho")) { b.classList.remove("pulo"); void b.offsetWidth; b.classList.add("pulo"); faiscas(b, "#f4c562"); }
+  if (d.e && !voando) {
+    const [k, i] = d.e.split("-"), p = paredes[k][i];
+    if (p) { escolhido = escolhido === d.e ? null : d.e; ficha(p); caixas(); }
+    else if (escolhido) mover(escolhido, d.e);
+  }
+  if (b.id === "abrirConfig") $("config").showModal();
+});
+
+/* brilho holográfico e inclinação das cartas */
+$("grade").addEventListener("pointermove", (e) => {
+  const c = e.target.closest(".carta");
+  if (!c || !animado()) return;
+  const r = c.getBoundingClientRect(), x = (e.clientX - r.x) / r.width, y = (e.clientY - r.y) / r.height;
+  c.style.setProperty("--mx", x * 100 + "%"); c.style.setProperty("--my", y * 100 + "%");
+  c.style.setProperty("--rx", (.5 - y) * 16 + "deg"); c.style.setProperty("--ry", (x - .5) * 16 + "deg");
+});
+$("grade").addEventListener("pointerout", (e) => { const c = e.target.closest(".carta"); c?.style.setProperty("--rx", "0deg"); c?.style.setProperty("--ry", "0deg"); });
+$("busca").addEventListener("input", grade);
+$("modo").addEventListener("change", (e) => $("dex").classList.toggle("modo", e.target.checked));
+$("anima").addEventListener("change", (e) => document.body.classList.toggle("parado", !e.target.checked));
+
+progresso(); grade(); caixas(); selecionar(atual);
+</script>
+</body>
+</html>

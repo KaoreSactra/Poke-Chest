@@ -1,29 +1,42 @@
-import { useEffect, useRef, useState } from "react";
-import { movePokemon, NeedsConversion, readSave, readVault, type Box, type Pokemon, type Save, type SlotRef } from "./api";
+import { useCallback, useEffect, useRef, useState, type MouseEvent } from "react";
+import { moveMany, movePokemon, readSave, readVault, type Box, type Pokemon, type Save, type SlotRef } from "./api";
 import { BoxGrid, describe, SlotContent, type Picked } from "./BoxGrid";
+import { ContextMenu, type MenuItem } from "./ContextMenu";
+import { prepareFlight } from "./flight";
+import { Garden } from "./Garden";
+import { PokemonPanel } from "./PokemonPanel";
 import type { Library } from "./useSaves";
 
 export function Boxes({ library }: { library: Library }) {
   const { saves, revision, refresh } = library;
-  // Movimento entre jogos, à espera de confirmação.
-  const [pending, setPending] = useState<{ from: Picked; to: SlotRef; warnings: string[] } | null>(null);
-  const dialog = useRef<HTMLDialogElement>(null);
   const [chosen, setChosen] = useState("");
   const [save, setSave] = useState<(Save & { id: string }) | null>(null);
   const [vault, setVault] = useState<Box[]>([]);
   const [saveBox, setSaveBox] = useState(0);
   const [vaultBox, setVaultBox] = useState(0);
-  const [picked, setPicked] = useState<Picked | null>(null);
+  // Todos do mesmo lugar (um save ou o cofre).
+  const [selection, setSelection] = useState<Picked[]>([]);
+  const picked = selection.length === 1 ? selection[0] : null;
+  const [menu, setMenu] = useState<{ x: number; y: number; at: SlotRef; pokemon: Pokemon | null } | null>(null);
+  const closeMenu = useCallback(() => setMenu(null), []);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const moving = useRef(false);
+  // O time não se move: clicar nele só mostra os dados.
+  const [member, setMember] = useState<{ place: string; slot: number; hash: string } | null>(null);
+  const closePanel = useCallback(() => {
+    setSelection([]);
+    setMember(null);
+  }, []);
 
   const current = saves.find((item) => item.id === chosen) ?? saves[0];
   const id = current?.game ? current.id : undefined;
 
   useEffect(() => {
     let active = true;
-    setPicked(null);
+    setSelection([]);
+    setMenu(null);
+    setMember(null);
     readVault().then(
       (boxes) => active && setVault(boxes),
       (cause) => active && setError(String(cause)),
@@ -42,56 +55,137 @@ export function Boxes({ library }: { library: Library }) {
   // Nunca mostrar as boxes de um save enquanto outro é carregado.
   const shown = save && save.id === id ? save : null;
 
-  useEffect(() => {
-    if (pending) dialog.current?.showModal();
-  }, [pending]);
-
-  async function move(from: Picked, to: SlotRef, convert = false) {
+  /** Faz um movimento (um ou vários), com o voo e a releitura depois. */
+  async function run(operation: () => Promise<string>) {
     if (moving.current) return;
     moving.current = true;
-    setPicked(null);
+    setSelection([]);
     setError("");
     setMessage("");
     try {
-      await movePokemon(from, to, from.pokemon.hash, convert);
-      const changedSave = from.place !== "vault" || to.place !== "vault";
-      setMessage(
-        changedSave
-          ? `${from.pokemon.name} movido. O arquivo do save foi alterado: restaure-o no console antes de continuar jogando.`
-          : `${from.pokemon.name} movido.`,
-      );
+      setMessage(await operation());
     } catch (cause) {
-      if (cause instanceof NeedsConversion) setPending({ from, to, warnings: cause.warnings });
-      else setError(cause instanceof Error ? cause.message : String(cause));
+      setError(cause instanceof Error ? cause.message : String(cause));
     } finally {
       await refresh();
       moving.current = false;
     }
   }
 
-  // Clique: escolhe um Pokémon e depois o destino.
-  function select(at: SlotRef, pokemon: Pokemon | null) {
-    if (picked && picked.place === at.place && picked.box === at.box && picked.slot === at.slot) {
-      setPicked(null);
-    } else if (picked && (!pokemon || picked.place === at.place)) {
+  const reminder = (from: string, to: string) =>
+    from !== "vault" || to !== "vault" ? " O arquivo do save foi alterado: restaure-o no console antes de continuar jogando." : "";
+
+  const move = (from: Picked, to: SlotRef) =>
+    run(async () => {
+      const fly = prepareFlight(from, to);
+      const warnings = await movePokemon(from, to, from.pokemon.hash);
+      await fly();
+      return [`${from.pokemon.name} movido.${reminder(from.place, to.place)}`, ...warnings].join(" ");
+    });
+
+  const moveGroup = (group: Picked[], start: SlotRef) =>
+    run(async () => {
+      const sources = group.map((item) => ({ from: { place: item.place, box: item.box, slot: item.slot }, hash: item.pokemon.hash }));
+      const { moved, warnings } = await moveMany(sources, start);
+      // A tela ainda é a de antes: os voos partem e chegam nos espaços certos.
+      await Promise.all(moved.map(({ from, to }) => prepareFlight(from, to)()));
+      const done = moved.length ? `${moved.length} movidos.${reminder(group[0].place, start.place)}` : "Nada foi movido.";
+      return [done, ...warnings].join(" ");
+    });
+
+  const transfer = (group: Picked[], to: SlotRef) => (group.length === 1 ? move(group[0], to) : moveGroup(group, to));
+
+  const same = (a: SlotRef, b: SlotRef) => a.place === b.place && a.box === b.box && a.slot === b.slot;
+  const slotsOf = (place: string) => (place === "vault" ? vault : (shown?.boxes ?? []));
+
+  /** Os Pokémon de um trecho de uma box. */
+  function range(place: string, box: number, first: number, last: number): Picked[] {
+    return (slotsOf(place)[box]?.slots ?? []).flatMap((pokemon, slot) =>
+      pokemon && slot >= first && slot <= last ? [{ place, box, slot, pokemon }] : [],
+    );
+  }
+
+  // Clique: seleciona e depois move. Ctrl soma à seleção; Shift pega o intervalo.
+  function select(at: SlotRef, pokemon: Pokemon | null, event: MouseEvent) {
+    setMember(null);
+    setError("");
+    setMessage("");
+    const anchor = selection.at(-1);
+    const others = selection.filter((item) => item.place === at.place);
+
+    if (event.shiftKey && anchor && anchor.place === at.place && anchor.box === at.box) {
+      const found = range(at.place, at.box, Math.min(anchor.slot, at.slot), Math.max(anchor.slot, at.slot));
+      const kept = others.filter((item) => !found.some((other) => same(other, item)));
+      setSelection([...kept, ...found]);
+    } else if (event.ctrlKey || event.metaKey) {
+      if (!pokemon) return;
+      const already = others.some((item) => same(item, at));
+      setSelection(already ? others.filter((item) => !same(item, at)) : [...others, { ...at, pokemon }]);
+    } else if (selection.some((item) => same(item, at))) {
+      setSelection([]);
+    } else if (selection.length && !pokemon) {
+      transfer(selection, at);
+    } else if (picked && picked.place === at.place) {
       move(picked, at);
     } else {
-      setError("");
-      setMessage(picked ? "Esse espaço está ocupado; para mover, escolha um espaço vazio." : "");
-      setPicked(pokemon ? { ...at, pokemon } : null);
+      if (selection.length) setMessage("Esse espaço está ocupado; para mover, escolha um espaço vazio.");
+      setSelection(pokemon ? [{ ...at, pokemon }] : []);
     }
   }
 
+  function openMenu(at: SlotRef, pokemon: Pokemon | null, event: MouseEvent) {
+    event.preventDefault();
+    setMember(null);
+    // Botão direito fora da seleção passa a selecionar só aquele.
+    if (pokemon && !selection.some((item) => same(item, at))) setSelection([{ ...at, pokemon }]);
+    setMenu({ x: event.clientX, y: event.clientY, at, pokemon });
+  }
+
+  function menuItems({ at, pokemon }: NonNullable<typeof menu>): MenuItem[] {
+    const items: MenuItem[] = [];
+    if (pokemon) {
+      if (at.place === "vault") {
+        items.push({
+          label: "Mover para o save",
+          disabled: !shown,
+          action: () => shown && transfer(selection, { place: shown.id, box: Math.min(saveBox, shown.boxes.length - 1), slot: 0 }),
+        });
+      } else {
+        items.push({ label: "Mover para o cofre", action: () => transfer(selection, { place: "vault", box: vaultBox, slot: 0 }) });
+      }
+    } else if (selection.length) {
+      items.push({ label: "Mover para cá", action: () => transfer(selection, at) });
+    }
+    items.push(
+      { label: "Selecionar todos desta box", action: () => setSelection(range(at.place, at.box, 0, Infinity)) },
+      { label: "Limpar seleção", disabled: !selection.length, action: () => setSelection([]) },
+    );
+    return items;
+  }
+
+  // Arrastar um que já está selecionado leva o grupo todo.
+  function drag(item: Picked) {
+    setMember(null);
+    if (!selection.some((other) => same(other, item))) setSelection([item]);
+  }
+
+  const inspected = picked
+    ? { at: { place: picked.place, box: picked.box, slot: picked.slot }, hash: picked.pokemon.hash }
+    : member && member.place === shown?.id
+      ? { at: { place: member.place, box: -1, slot: member.slot }, hash: member.hash }
+      : null;
+
   return (
-    <>
+    <div className="with-panel">
+      <div className={selection.length ? "with-panel-main escolhendo" : "with-panel-main"}>
       <div className="toolbar">
         <h1>Boxes</h1>
       </div>
       <p className="note">
-        Clique num Pokémon e depois no destino, ou arraste. Antes de gravar num save, o app guarda uma cópia do original.
+        Clique num Pokémon e depois no destino, ou arraste. Ctrl ou Shift selecionam vários; o botão direito abre as opções. Antes de gravar num save, o app guarda uma cópia do original.
       </p>
       <div className="panes">
-        <section aria-label="Save">
+        <section className="caixa save" aria-label="Save">
           <div className="toolbar">
             <h2>Save</h2>
             {current && (
@@ -116,10 +210,21 @@ export function Boxes({ library }: { library: Library }) {
 
           {shown && (
             <>
-              <ul className="grid party" style={{ gridTemplateColumns: "repeat(6, minmax(0, 1fr))" }} aria-label="Time (só leitura)">
+              <ul className="party" style={{ gridTemplateColumns: "repeat(6, minmax(0, 1fr))" }} aria-label="Time (não dá para mover)">
                 {shown.party.map((pokemon, index) => (
-                  <li key={index} className="slot" title={describe(pokemon)}>
-                    <SlotContent pokemon={pokemon} />
+                  <li key={index}>
+                    <button
+                      className="slot"
+                      title={describe(pokemon)}
+                      aria-label={describe(pokemon)}
+                      aria-pressed={member?.place === shown.id && member.slot === index}
+                      onClick={() => {
+                        setSelection([]);
+                        setMember({ place: shown.id, slot: index, hash: pokemon.hash });
+                      }}
+                    >
+                      <SlotContent pokemon={pokemon} />
+                    </button>
                   </li>
                 ))}
               </ul>
@@ -129,15 +234,16 @@ export function Boxes({ library }: { library: Library }) {
                 index={saveBox}
                 onIndex={setSaveBox}
                 columns={shown.columns}
-                picked={picked}
+                selection={selection}
                 onSlot={select}
-                onDrag={setPicked}
+                onMenu={openMenu}
+                onDrag={drag}
               />
             </>
           )}
         </section>
 
-        <section aria-label="Cofre">
+        <section className="caixa cofre" aria-label="Cofre">
           <div className="toolbar">
             <h2>Cofre</h2>
           </div>
@@ -147,42 +253,37 @@ export function Boxes({ library }: { library: Library }) {
             index={vaultBox}
             onIndex={setVaultBox}
             columns={6}
-            picked={picked}
+            selection={selection}
             onSlot={select}
-            onDrag={setPicked}
+            onMenu={openMenu}
+            onDrag={drag}
           />
         </section>
       </div>
 
+      <Garden vault={vault} />
+
       {/* Fixo no rodapé: o motivo de uma recusa não pode ficar fora da tela. */}
       <div className="notice">
         {(error || library.error) && <p role="alert">{error || library.error}</p>}
-        <p role="status">{message || (picked ? `Selecionado: ${describe(picked.pokemon)}` : "")}</p>
+        <p role="status">{message || (picked ? `Selecionado: ${describe(picked.pokemon)}` : selection.length ? `${selection.length} selecionados` : "")}</p>
       </div>
 
-      {pending && (
-        <dialog ref={dialog} aria-labelledby="convert-title" onClose={() => setPending(null)}>
-          <h2 id="convert-title">Converter {pending.from.pokemon.name}?</h2>
-          <p>Ele vai para outro jogo. Alguns dados se perdem, e o resultado pode não passar numa checagem de legalidade.</p>
-          <ul>
-            {pending.warnings.map((warning) => (
-              <li key={warning}>{warning}</li>
-            ))}
-          </ul>
-          <p className="note">Uma cópia do original fica guardada em PokeChest/originals.</p>
-          <div className="toolbar">
-            <button
-              onClick={() => {
-                setPending(null);
-                move(pending.from, pending.to, true);
-              }}
-            >
-              Converter e mover
-            </button>
-            <button onClick={() => setPending(null)}>Cancelar</button>
-          </div>
-        </dialog>
+      </div>
+
+      {menu && (
+        <ContextMenu
+          x={menu.x}
+          y={menu.y}
+          title={selection.length > 1 ? `${selection.length} selecionados` : (menu.pokemon?.name ?? "Espaço vazio")}
+          items={menuItems(menu)}
+          onClose={closeMenu}
+        />
       )}
-    </>
+
+      {inspected && (
+        <PokemonPanel at={inspected.at} hash={inspected.hash} revision={revision} onClose={closePanel} />
+      )}
+    </div>
   );
 }

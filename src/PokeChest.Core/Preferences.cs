@@ -1,0 +1,29 @@
+using System.Text.Json;
+
+namespace PokeChest.Core;
+
+public sealed record Settings(bool PokemonMode = false, bool Animations = true);
+
+/// <summary>
+/// Preferências num arquivo. Não dá para usar o armazenamento do navegador:
+/// a porta do servidor local muda a cada abertura.
+/// </summary>
+public sealed class Preferences(string file)
+{
+    private readonly Lock gate = new();
+
+    public Settings Read()
+    {
+        lock (gate)
+        {
+            return File.Exists(file)
+                ? JsonSerializer.Deserialize<Settings>(File.ReadAllBytes(file)) ?? new Settings()
+                : new Settings();
+        }
+    }
+
+    public void Write(Settings settings)
+    {
+        lock (gate) Files.Replace(file, JsonSerializer.SerializeToUtf8Bytes(settings));
+    }
+}

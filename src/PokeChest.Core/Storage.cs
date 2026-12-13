@@ -5,11 +5,12 @@ namespace PokeChest.Core;
 /// <param name="Place">"vault" ou o id de um save registrado.</param>
 public sealed record SlotRef(string Place, int Box, int Slot);
 
-/// <summary>O movimento converte o Pokémon e precisa ser confirmado.</summary>
-public sealed class ConversionException(IReadOnlyList<string> warnings) : Exception("Conversão não confirmada.")
-{
-    public IReadOnlyList<string> Warnings { get; } = warnings;
-}
+/// <param name="Hash">O que a interface viu neste espaço.</param>
+public sealed record Source(SlotRef From, string Hash);
+
+public sealed record Moved(SlotRef From, SlotRef To);
+
+public sealed record BatchResult(IReadOnlyList<Moved> Moved, IReadOnlyList<string> Warnings);
 
 /// <summary>Erro esperado, com mensagem para o usuário.</summary>
 public sealed class MoveException(string message) : Exception(message);
@@ -44,6 +45,29 @@ public sealed class Storage(SaveLibrary library, string dataFolder)
         }
     }
 
+    /// <summary>Os dados de um exemplar. Box -1 é o time do save.</summary>
+    public PokemonDetails? Inspect(SlotRef at)
+    {
+        lock (gate)
+        {
+            if (at.Place == VaultPlace)
+            {
+                var entry = vault.Read().FirstOrDefault(item => item.Box == at.Box && item.Slot == at.Slot);
+                return entry is null ? null : PokemonDetails.From(entry.ToPkm());
+            }
+
+            var save = Open(at.Place).File;
+            if (at.Box == -1)
+            {
+                var party = save.HasParty ? save.PartyData.Where(pk => pk.Species != 0).ToList() : [];
+                return at.Slot >= 0 && at.Slot < party.Count ? PokemonDetails.From(party[at.Slot]) : null;
+            }
+
+            var inside = at.Box >= 0 && at.Box < save.BoxCount && at.Slot >= 0 && at.Slot < save.BoxSlotCount;
+            return inside ? PokemonDetails.From(save.GetBoxSlotAtIndex(at.Box, at.Slot)) : null;
+        }
+    }
+
     /// <summary>Progresso de todos os saves, contando o que está no cofre como em posse.</summary>
     public Progress Progress()
     {
@@ -63,21 +87,134 @@ public sealed class Storage(SaveLibrary library, string dataFolder)
     }
 
     /// <param name="hash">O que a interface viu na origem.</param>
-    /// <param name="convert">O usuário já confirmou a conversão entre jogos.</param>
-    public void Move(SlotRef from, SlotRef to, string hash, bool convert)
+    /// <returns>O que se perdeu, quando o movimento converte entre jogos.</returns>
+    public IReadOnlyList<string> Move(SlotRef from, SlotRef to, string hash)
     {
         lock (gate)
         {
-            if (from == to) return;
+            if (from == to) return [];
             if (from.Place == to.Place)
             {
                 if (from.Place == VaultPlace) MoveInVault(from, to, hash);
                 else EditSave(from.Place, save => Swap(save, from, to, hash));
             }
-            else if (from.Place == VaultPlace) Withdraw(from, to, hash, convert);
+            else if (from.Place == VaultPlace) return Withdraw(from, to, hash);
             else if (to.Place == VaultPlace) Deposit(from, to, hash);
-            else Transfer(from, to, hash, convert);
+            else return Transfer(from, to, hash);
+
+            return [];
         }
+    }
+
+    /// <summary>
+    /// Move vários de um mesmo lugar para os espaços livres do destino, a partir de <paramref name="start"/>.
+    /// Cada arquivo é gravado uma vez só. O que não puder ir fica na origem e vira aviso.
+    /// </summary>
+    public BatchResult MoveMany(IReadOnlyList<Source> sources, SlotRef start)
+    {
+        lock (gate)
+        {
+            if (sources.Count == 0) return new BatchResult([], []);
+            var place = sources[0].From.Place;
+            if (sources.Any(item => item.From.Place != place) || sources.Select(item => item.From).Distinct().Count() != sources.Count)
+                throw new MoveException("Seleção inválida.");
+
+            var entries = vault.Read();
+            var original = entries.ToList();
+            var source = place == VaultPlace ? null : Open(place);
+            var target = start.Place == VaultPlace ? null : start.Place == place ? source : Open(start.Place);
+
+            // Confere todos antes de mudar qualquer coisa.
+            var picked = sources.Select(item =>
+            {
+                if (source is not null)
+                    return (item.From, Pokemon: Take(source.File, item.From, item.Hash), Entry: (Stored?)null);
+                var entry = Find(entries, item.From, item.Hash);
+                return (item.From, Pokemon: entry.ToPkm(), Entry: (Stored?)entry);
+            }).ToList();
+
+            var free = new Queue<SlotRef>(FreeSlots(start, entries, target?.File, picked.Count));
+            var moved = new List<Moved>();
+            var warnings = new List<string>();
+
+            foreach (var (from, pk, entry) in picked)
+            {
+                var name = GameInfo.Strings.Species[pk.Species];
+                if (!free.TryPeek(out var to))
+                {
+                    warnings.Add("Acabaram os espaços livres no destino.");
+                    break;
+                }
+
+                try
+                {
+                    if (target is not null)
+                        warnings.AddRange(Put(target.File, to, pk).Select(warning => $"{name}: {warning}"));
+                    else
+                        entries.Add(entry is null
+                            ? new Stored(to.Box, to.Slot, pk.GetType().Name, PokemonInfo.StoredBytes(pk),
+                                $"{SaveReader.GameName(source!.File)} · {source.File.OT}", DateTime.UtcNow)
+                            : entry with { Box = to.Box, Slot = to.Slot });
+                    free.Dequeue();
+                    moved.Add(new Moved(from, to));
+                }
+                catch (MoveException error)
+                {
+                    warnings.Add(error.Message);
+                    continue;
+                }
+            }
+
+            if (moved.Count == 0) return new BatchResult(moved, warnings);
+
+            foreach (var item in picked.Where(item => moved.Any(done => done.From == item.From)))
+            {
+                if (source is not null) Clear(source.File, item.From);
+                else entries.Remove(item.Entry!);
+            }
+
+            // O destino é gravado antes da origem.
+            if (target is null)
+            {
+                vault.Write(entries);
+                try
+                {
+                    if (source is not null) Commit(source);
+                }
+                catch
+                {
+                    vault.Write(original);
+                    throw;
+                }
+            }
+            else
+            {
+                Commit(target);
+                if (source is null) vault.Write(entries);
+                else if (source != target) Commit(source);
+            }
+
+            return new BatchResult(moved, warnings);
+        }
+    }
+
+    /// <summary>Espaços vazios do destino, começando no indicado e dando a volta.</summary>
+    private static List<SlotRef> FreeSlots(SlotRef start, List<Stored> entries, SaveFile? save, int needed)
+    {
+        var perBox = save?.BoxSlotCount ?? Vault.SlotsPerBox;
+        var boxes = save?.BoxCount ?? Math.Max(Vault.BoxCount(entries), start.Box + 1) + needed / Vault.SlotsPerBox + 1;
+        if (start.Box < 0 || start.Box >= Math.Min(boxes, 1000) || start.Slot < 0 || start.Slot >= perBox)
+            throw new MoveException("Espaço inválido no destino.");
+
+        var first = start.Box * perBox + start.Slot;
+        return Enumerable.Range(0, boxes * perBox)
+            .Select(offset => (first + offset) % (boxes * perBox))
+            .Select(index => new SlotRef(start.Place, index / perBox, index % perBox))
+            .Where(at => save is null
+                ? !entries.Any(entry => entry.Box == at.Box && entry.Slot == at.Slot)
+                : !save.IsBoxSlotOverwriteProtected(at.Box, at.Slot) && save.GetBoxSlotAtIndex(at.Box, at.Slot).Species == 0)
+            .Take(needed)
+            .ToList();
     }
 
     private void MoveInVault(SlotRef from, SlotRef to, string hash)
@@ -122,26 +259,28 @@ public sealed class Storage(SaveLibrary library, string dataFolder)
         }
     }
 
-    private void Withdraw(SlotRef from, SlotRef to, string hash, bool convert)
+    private IReadOnlyList<string> Withdraw(SlotRef from, SlotRef to, string hash)
     {
         var entries = vault.Read();
         var source = Find(entries, from, hash);
         var save = Open(to.Place);
-        Put(save.File, to, source.ToPkm(), convert);
+        var warnings = Put(save.File, to, source.ToPkm());
         Commit(save);
 
         entries.Remove(source);
         vault.Write(entries);
+        return warnings;
     }
 
-    private void Transfer(SlotRef from, SlotRef to, string hash, bool convert)
+    private IReadOnlyList<string> Transfer(SlotRef from, SlotRef to, string hash)
     {
         var source = Open(from.Place);
         var target = Open(to.Place);
-        Put(target.File, to, Take(source.File, from, hash), convert);
+        var warnings = Put(target.File, to, Take(source.File, from, hash));
         Clear(source.File, from);
         Commit(target);
         Commit(source);
+        return warnings;
     }
 
     private static void Swap(SaveFile save, SlotRef from, SlotRef to, string hash)
@@ -185,15 +324,15 @@ public sealed class Storage(SaveLibrary library, string dataFolder)
             : throw new MoveException("O save mudou desde que foi lido. Tente de novo.");
     }
 
-    private void Put(SaveFile save, SlotRef at, PKM pk, bool convert)
+    private IReadOnlyList<string> Put(SaveFile save, SlotRef at, PKM pk)
     {
         CheckSaveSlot(save, at);
         if (save.GetBoxSlotAtIndex(at.Box, at.Slot).Species != 0)
             throw new MoveException("O espaço de destino já está ocupado.");
+        IReadOnlyList<string> warnings = [];
         if (pk.GetType() != save.PKMType)
         {
-            var (result, warnings) = Converter.Convert(pk, save);
-            if (!convert) throw new ConversionException(warnings);
+            (var result, warnings) = Converter.Convert(pk, save);
             KeepOriginal(pk);
             pk = result;
         }
@@ -203,6 +342,7 @@ public sealed class Storage(SaveLibrary library, string dataFolder)
         }
 
         save.SetBoxSlotAtIndex(pk, at.Box, at.Slot);
+        return warnings;
     }
 
     /// <summary>A conversão perde dados: o original fica guardado num arquivo que o PKHeX abre.</summary>

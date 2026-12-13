@@ -17,9 +17,10 @@ internal static class Program
             "PokeChest");
         var library = new SaveLibrary(Path.Combine(data, "saves.json"));
         var storage = new Storage(library, data);
+        var preferences = new Preferences(Path.Combine(data, "settings.json"));
 
         // Porta 0: o sistema escolhe uma livre.
-        var server = AppServer.Create("http://127.0.0.1:0", Path.Combine(AppContext.BaseDirectory, "wwwroot"), library, storage);
+        var server = AppServer.Create("http://127.0.0.1:0", Path.Combine(AppContext.BaseDirectory, "wwwroot"), library, storage, preferences);
         server.Start();
 
         // No macOS fica a moldura do sistema; nos demais, a barra de título é da interface.

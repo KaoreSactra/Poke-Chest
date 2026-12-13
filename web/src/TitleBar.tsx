@@ -1,14 +1,26 @@
+import { Icon, Mark } from "./icons";
 import { drag, ownFrame, send } from "./window";
 
 export type Screen = "dex" | "boxes";
 
-type Props = {
-  screen: Screen;
-  onScreen: (screen: Screen) => void;
-  onSettings: () => void;
-};
+const SCREENS = [["dex", "Pokédex"], ["boxes", "Boxes"]] as const;
 
-export function TitleBar({ screen, onScreen, onSettings }: Props) {
+/** Trilho lateral com a marca e a navegação. */
+export function Rail({ screen, onScreen }: { screen: Screen; onScreen: (screen: Screen) => void }) {
+  return (
+    <nav className="trilho">
+      <Mark />
+      {SCREENS.map(([key, label]) => (
+        <button key={key} aria-current={screen === key ? "page" : undefined} onClick={() => onScreen(key)}>
+          <Icon name={key} />
+          {label}
+        </button>
+      ))}
+    </nav>
+  );
+}
+
+export function TitleBar({ onSettings }: { onSettings: () => void }) {
   return (
     <header
       className="titlebar"
@@ -18,29 +30,21 @@ export function TitleBar({ screen, onScreen, onSettings }: Props) {
       }}
     >
       <strong>PokeChest</strong>
-      <nav>
-        <button aria-current={screen === "dex" ? "page" : undefined} onClick={() => onScreen("dex")}>
-          Pokédex
-        </button>
-        <button aria-current={screen === "boxes" ? "page" : undefined} onClick={() => onScreen("boxes")}>
-          Boxes
-        </button>
-      </nav>
-
+      <small>seu baú vivo</small>
       <div className="window-buttons">
-        <button onClick={onSettings} aria-label="Configurações" title="Configurações">
-          ⚙
+        <button className="engrenagem" onClick={onSettings} aria-label="Configurações" title="Configurações">
+          <Icon name="config" />
         </button>
         {ownFrame && (
           <>
             <button onClick={() => send("minimize")} aria-label="Minimizar">
-              —
+              <Icon name="min" />
             </button>
             <button onClick={() => send("maximize")} aria-label="Maximizar">
-              □
+              <Icon name="max" />
             </button>
             <button className="close" onClick={() => send("close")} aria-label="Fechar">
-              ✕
+              <Icon name="x" />
             </button>
           </>
         )}

@@ -1,0 +1,373 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PokeChest · mockup do novo visual</title>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* Tudo deriva de --tipo: a tela inteira assume a cor do Pokémon selecionado. */
+:root {
+  --tipo: #5aa84f;
+  --fundo: color-mix(in oklab, var(--tipo) 17%, #101210);
+  --barra: color-mix(in oklab, var(--tipo) 46%, #1a1d18);
+  --superficie: #121412;
+  --elevada: color-mix(in oklab, var(--tipo) 12%, #191b19);
+  --acao: color-mix(in oklab, var(--tipo) 50%, #20231c);
+  --texto: #eef4e8;
+  --suave: #b4bdae;
+  --linha: #ffffff1f;
+  --realce: color-mix(in oklab, var(--tipo) 45%, white);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { font-family: Nunito, ui-rounded, "Segoe UI", sans-serif; background: #070807; color: var(--texto); overflow: hidden; font-size: 14px; }
+button, select, input { font: inherit; color: inherit; }
+button { cursor: pointer; border: 0; background: none; }
+:focus-visible { outline: 2px solid var(--realce); outline-offset: 2px; }
+img { image-rendering: pixelated; }
+.app { display: flex; flex-direction: column; height: 100vh; background: var(--fundo); transition: background-color .3s; }
+
+/* barra */
+.barra { display: flex; align-items: center; gap: 20px; height: 58px; padding-left: 18px; background: var(--barra); flex-shrink: 0; transition: background-color .3s; }
+.marca { font-weight: 800; font-size: 17px; }
+.nav { display: flex; gap: 4px; }
+.nav button { padding: 8px 18px; border-radius: 99px; color: #ffffffb3; font-weight: 700; }
+.nav button[aria-current="page"] { background: #ffffff24; color: #fff; }
+.janela { margin-left: auto; display: flex; align-self: stretch; }
+.janela button { width: 48px; }
+.janela button:hover { background: #ffffff1c; }
+.janela .fechar:hover { background: #c42b1c; }
+
+.tela { flex: 1; display: none; min-height: 0; padding: 14px; gap: 14px; }
+.tela.ativa { display: flex; }
+.coluna { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 12px; }
+.rolagem { overflow-y: auto; min-height: 0; scrollbar-width: thin; scrollbar-color: #ffffff2e transparent; }
+
+/* filtros */
+.filtros { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.segmentos { display: inline-flex; border: 1px solid var(--linha); border-radius: 14px; overflow: hidden; background: var(--superficie); }
+.segmentos button { padding: 8px 14px; color: var(--suave); }
+.segmentos button + button { border-left: 1px solid var(--linha); }
+.segmentos button[aria-pressed="true"] { background: var(--acao); color: #fff; font-weight: 700; }
+.campo { padding: 8px 14px; border: 1px solid var(--linha); border-radius: 14px; background: var(--superficie); }
+.busca { margin-left: auto; flex: 1; min-width: 150px; max-width: 220px; }
+
+/* grade */
+.grade { list-style: none; margin: 0; padding: 2px; display: grid; grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); gap: 10px; align-content: start; }
+.carta { --c: #888; width: 100%; padding: 10px 8px 12px; border-radius: 20px; border: 1px solid transparent; background: color-mix(in oklab, var(--c) 17%, #141614); display: flex; flex-direction: column; align-items: center; transition: transform .15s, border-color .15s; }
+.carta:hover { transform: translateY(-2px); }
+.carta[aria-pressed="true"] { border-color: color-mix(in oklab, var(--c) 60%, white); }
+.disco { width: 88px; height: 88px; border-radius: 50%; background: color-mix(in oklab, var(--c) 38%, #171917); display: grid; place-items: center; }
+.disco img { width: 96px; height: 96px; }
+.num { color: var(--suave); font-size: 12px; margin-top: 6px; }
+.carta b { font-size: 14px; }
+.situacao { font-size: 11px; color: var(--suave); }
+
+/* painel */
+.painel { width: 430px; flex-shrink: 0; background: var(--fundo); border-radius: 28px; overflow: hidden; display: flex; flex-direction: column; border: 1px solid var(--linha); }
+.cabeca { position: relative; text-align: center; padding: 14px 16px 0; background: var(--barra); border-radius: 0 0 50% 50% / 0 0 46px 46px; }
+.versoes { position: absolute; top: 14px; right: 14px; display: flex; border-radius: 14px; overflow: hidden; }
+.versoes button { width: 34px; height: 36px; font-weight: 800; font-size: 13px; }
+.versoes .a { background: #0a6aa6; }
+.versoes .b { background: #a8104a; }
+.versoes button[aria-pressed="false"] { opacity: .4; }
+.palco { width: 150px; height: 150px; margin: 0 auto; border-radius: 50%; background: #ffffff1a; display: grid; place-items: center; }
+.palco img { width: 160px; height: 160px; }
+.nome { margin: 6px 0 0; font-size: 26px; }
+.nome small { color: var(--suave); font-weight: 600; font-size: 19px; margin-right: 10px; }
+.cabeca p { margin: 0 0 16px; color: var(--suave); }
+.abas { display: grid; grid-template-columns: repeat(4, 1fr); padding: 6px 10px 0; }
+.abas button { padding: 9px 2px; color: var(--suave); border-bottom: 3px solid transparent; border-radius: 3px; }
+.abas button[aria-selected="true"] { color: #fff; border-color: var(--realce); font-weight: 700; }
+.corpo { flex: 1; padding: 12px 12px 80px; }
+.bloco { background: var(--superficie); border-radius: 22px; padding: 14px; margin-bottom: 14px; }
+h3 { margin: 4px 10px 10px; font-size: 18px; font-weight: 700; }
+.legenda { text-align: center; color: var(--suave); font-size: 12px; margin: 5px 0 10px; }
+.par { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.contorno { border: 1px solid var(--linha); border-radius: 16px; padding: 9px; text-align: center; }
+.pilula { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; padding: 10px; border-radius: 99px; background: var(--acao); font-weight: 600; margin-bottom: 6px; }
+
+/* tipos */
+.tipo { --c: #888; position: relative; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 6px 26px; border-radius: 99px; background: color-mix(in oklab, var(--c) 58%, #101010); border: 1px solid var(--c); text-transform: uppercase; font-size: 12px; letter-spacing: .03em; white-space: nowrap; }
+.tipo svg { position: absolute; left: 10px; width: 13px; height: 13px; fill: color-mix(in oklab, var(--c) 45%, white); }
+.tipos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; margin-bottom: 14px; }
+.faixa { display: flex; justify-content: space-between; margin: 0 4px 8px; color: var(--suave); }
+.faixa span:last-child { background: #ffffff14; border-radius: 99px; padding: 1px 12px; font-size: 12px; }
+
+/* atributos */
+.cheio { display: grid; grid-template-columns: repeat(3, 1fr); width: 100%; margin-bottom: 12px; }
+.atributo { position: relative; height: 32px; border-radius: 99px; background: #ffffff0d; margin-bottom: 7px; overflow: hidden; }
+.atributo i { position: absolute; inset: 0 auto 0 0; border-radius: 99px; background: linear-gradient(90deg, color-mix(in oklab, var(--tipo) 25%, #1a1c1a), var(--acao)); transition: width .35s cubic-bezier(.2,.7,.2,1); }
+.atributo span, .atributo b { position: absolute; top: 6px; font-size: 13px; }
+.atributo span { left: 14px; }
+.total { text-align: center; color: var(--suave); margin-top: 10px; }
+.total b { color: var(--texto); font-size: 17px; margin-left: 6px; }
+
+/* evolução */
+.cadeia { display: flex; align-items: center; justify-content: space-between; }
+.estagio { width: 96px; padding: 10px 4px; border-radius: 22px; background: color-mix(in oklab, var(--tipo) 22%, #161816); border: 1px solid var(--linha); display: flex; flex-direction: column; align-items: center; }
+.estagio img { width: 72px; height: 72px; }
+.seta { flex: 1; text-align: center; color: var(--suave); font-size: 12px; }
+.seta::before { content: "→"; display: block; font-size: 20px; }
+
+/* gênero */
+.genero { display: flex; border-radius: 99px; overflow: hidden; text-align: center; font-weight: 700; }
+.genero span { padding: 9px; }
+
+/* golpes */
+.golpes { background: var(--superficie); border-radius: 22px; overflow: hidden; }
+.linha { display: grid; grid-template-columns: 34px 1fr 40px 46px 30px; gap: 4px 8px; align-items: center; padding: 10px 12px; border-top: 1px solid var(--linha); text-align: center; font-variant-numeric: tabular-nums; }
+.linha.titulo { background: var(--acao); border: 0; font-weight: 700; font-size: 12px; }
+.linha em { font-style: normal; color: var(--suave); }
+.linha .tipo { grid-column: 1 / 3; }
+.linha .categoria { grid-column: 3 / -1; font-style: italic; }
+
+.flutuante { position: absolute; bottom: 14px; right: 14px; display: flex; gap: 8px; }
+.flutuante button { display: flex; align-items: center; gap: 8px; height: 50px; padding: 0 16px; border-radius: 99px; background: var(--acao); box-shadow: 0 6px 16px #0009; }
+.flutuante img { width: 46px; height: 46px; }
+.moldura { position: relative; display: flex; }
+
+/* boxes */
+.caixa { background: var(--superficie); border-radius: 26px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+.caixa header { display: flex; align-items: center; justify-content: space-between; }
+.caixa h2 { margin: 0; font-size: 17px; }
+.paginador { display: flex; align-items: center; justify-content: space-between; background: var(--acao); border-radius: 99px; padding: 3px; }
+.paginador button { width: 34px; height: 34px; border-radius: 50%; background: #ffffff1a; }
+.espacos { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
+.espaco { --c: #777; aspect-ratio: 1; min-width: 0; border-radius: 16px; background: color-mix(in oklab, var(--c) 24%, #171917); display: grid; place-items: center; padding: 0; border: 1px solid transparent; }
+.espaco.vazio { background: none; border: 1px dashed var(--linha); }
+.espaco img { width: 100%; max-width: 68px; }
+.espaco[aria-pressed="true"] { border-color: #fff; }
+.painel.dados { width: 290px; display: block; padding-bottom: 8px; }
+.dados .palco { width: 120px; height: 120px; }
+.dados .palco img { width: 128px; height: 128px; }
+.dados .nome { font-size: 21px; }
+.dados .bloco { margin: 12px 10px 0; }
+.ficha { display: flex; justify-content: space-between; gap: 10px; padding: 6px 2px; border-bottom: 1px solid var(--linha); }
+.ficha span { color: var(--suave); }
+
+dialog { border: 1px solid var(--linha); border-radius: 26px; background: var(--superficie); color: var(--texto); width: 440px; padding: 20px; }
+dialog::backdrop { background: #000a; }
+.opcao { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid var(--linha); border-radius: 16px; margin-bottom: 8px; }
+.opcao small { display: block; color: var(--suave); }
+input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--tipo); }
+
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <header class="barra">
+    <span class="marca">PokeChest</span>
+    <nav class="nav">
+      <button data-tela="dex" aria-current="page">Pokédex</button>
+      <button data-tela="boxes">Boxes</button>
+    </nav>
+    <div class="janela">
+      <button id="abrirConfig" aria-label="Configurações">⚙</button>
+      <button aria-label="Minimizar">—</button>
+      <button aria-label="Maximizar">□</button>
+      <button class="fechar" aria-label="Fechar">✕</button>
+    </div>
+  </header>
+
+  <section class="tela ativa" id="dex">
+    <div class="coluna">
+      <div class="filtros">
+        <div class="segmentos">
+          <button aria-pressed="true">Todos</button><button aria-pressed="false">Vistos</button><button aria-pressed="false">Capturados</button><button aria-pressed="false">Em posse</button>
+        </div>
+        <select class="campo" aria-label="Geração"><option>Geração</option></select>
+        <select class="campo" aria-label="Tipo"><option>Tipos</option></select>
+        <select class="campo" aria-label="Formas"><option>Formas</option></select>
+        <input class="campo busca" type="search" placeholder="Nome ou número" aria-label="Buscar">
+      </div>
+      <ul class="grade rolagem" id="grade"></ul>
+    </div>
+    <div class="moldura">
+      <aside class="painel">
+        <div class="cabeca">
+          <div class="versoes"><button class="a" aria-pressed="true">Sw</button><button class="b" aria-pressed="false">Sh</button></div>
+          <div class="palco"><img id="grande" alt=""></div>
+          <h2 class="nome"><small id="numero"></small><span id="titulo"></span></h2>
+          <p id="especie"></p>
+        </div>
+        <div class="abas" role="tablist">
+          <button role="tab" aria-selected="true" data-aba="info">Informações</button>
+          <button role="tab" aria-selected="false" data-aba="golpes">Golpes</button>
+          <button role="tab" aria-selected="false" data-aba="evo">Evolução</button>
+          <button role="tab" aria-selected="false" data-aba="locais">Locais</button>
+        </div>
+        <div class="corpo rolagem" id="corpo"></div>
+      </aside>
+      <div class="flutuante"><button aria-label="Voltar ao topo">⌂</button><button id="proximo"></button></div>
+    </div>
+  </section>
+
+  <section class="tela" id="boxes">
+    <div class="coluna"><div class="caixa">
+      <header><h2>Save</h2><select class="campo" aria-label="Save"><option>Sword · Gus</option><option>Scarlet · Gus</option></select></header>
+      <div class="paginador"><button aria-label="Box anterior">‹</button><b>Box 1</b><button aria-label="Próxima box">›</button></div>
+      <div class="espacos" data-caixa="save"></div>
+    </div></div>
+    <div class="coluna"><div class="caixa">
+      <header><h2>Cofre</h2><span class="situacao">12 guardados</span></header>
+      <div class="paginador"><button aria-label="Box anterior">‹</button><b>Cofre 1</b><button aria-label="Próxima box">›</button></div>
+      <div class="espacos" data-caixa="cofre"></div>
+    </div></div>
+    <aside class="painel dados rolagem" id="dados" aria-label="Dados do Pokémon"></aside>
+  </section>
+</div>
+
+<dialog id="config">
+  <h3>Configurações</h3>
+  <label class="opcao"><span>Modo Pokémon<small>Não vistos em silhueta, não capturados sem cor</small></span><input type="checkbox"></label>
+  <div class="opcao"><span>Sword · Gus<small>…\saves\sword\main</small></span><button class="campo">Remover</button></div>
+  <button class="pilula">Adicionar save</button>
+  <form method="dialog"><button class="pilula">Fechar</button></form>
+</dialog>
+
+<script>
+const TIPOS = {
+  Normal: ["#8b8b8b", "M8 3a5 5 0 1 0 0 10A5 5 0 0 0 8 3m0 2.500a2.500 2.500 0 1 1 0 5 2.500 2.500 0 0 1 0-5"],
+  Planta: ["#4cae4f", "M14 2C6 2 2 6 3 12l-1 2 1.5.5 1-2C11 14 14 9 14 2M5 11c1-3 3-5 6-6-2 2-4 4-6 6"],
+  Fogo: ["#ef7f22", "M8 1c1 3 5 4.500 5 9a5 5 0 0 1-10 0c0-2 1-3 2-4 0 1.500.5 2 1.500 2C6 5 6.500 3 8 1"],
+  Água: ["#2c8ee8", "M8 1s5 5.500 5 9a5 5 0 0 1-10 0c0-3.500 5-9 5-9"],
+  Elétrico: ["#e5bd12", "M9 1 3 9h4l-1 6 7-9H9z"],
+  Veneno: ["#a54cc2", "M8 2a6 5 0 0 0-3 9.500V14h6v-2.500A6 5 0 0 0 8 2M5.500 6a1.500 1.500 0 1 1 0 3 1.500 1.500 0 0 1 0-3m5 0a1.500 1.500 0 1 1 0 3 1.500 1.500 0 0 1 0-3"],
+  Voador: ["#2fb6a0", "M1 9c3-6 9-7 14-6-1 2-3 3-5 3 1 1 2 1 3 1-2 3-5 3-7 3 0 1 1 2 2 2-3 1-6 0-7-3"],
+  Inseto: ["#98b51f", "M8 4c3 0 5 2 5 5s-2 5-5 5-5-2-5-5 2-5 5-5M5 1l2 3H6L4 2zm6 0 1 1-2 2H9z"],
+  Fantasma: ["#8459bd", "M8 1a6 6 0 0 0-6 6v8l2-2 2 2 2-2 2 2 2-2 2 2V7a6 6 0 0 0-6-6M6 6a1.500 1.500 0 1 1 0 3 1.500 1.500 0 0 1 0-3m4 0a1.500 1.500 0 1 1 0 3 1.500 1.500 0 0 1 0-3"],
+  Psíquico: ["#e0336f", "M8 2a6 6 0 1 0 4 10l-1.500-1.500A4 4 0 1 1 12 8a2.500 2.500 0 0 1-5 0 1 1 0 0 1 2 0h1a2 2 0 1 0-4 0 3.500 3.500 0 0 0 7 0A5 5 0 0 0 8 2"],
+  Gelo: ["#25c2d6", "M7 1h2v4l3-2 1 2-3 2 3 2-1 2-3-2v6H7V9l-3 2-1-2 3-2-3-2 1-2 3 2z"],
+  Dragão: ["#7047d6", "M13 2 3 6l4 1-5 7 7-5 1 4z"],
+  Sombrio: ["#8a6a5c", "M9 1a7 7 0 1 0 6 10A6 6 0 0 1 9 1"],
+  Fada: ["#e23ca8", "M8 1l2 5 5 2-5 2-2 5-2-5-5-2 5-2z"],
+  Aço: ["#7778a8", "M8 1l6 3.500v7L8 15l-6-3.500v-7zm0 4a3 3 0 1 0 0 6 3 3 0 0 0 0-6"],
+  Terrestre: ["#cf9a2a", "M1 13l4-8 3 5 2-3 5 6z"],
+  Pedra: ["#b59f3a", "M5 2h6l4 6-3 6H4L1 8z"],
+  Lutador: ["#c93a3a", "M3 6h3V3h2v3h1V3h2v3h2v5l-3 3H5l-2-3z"],
+};
+const tipo = (nome, extra = "") => `<span class="tipo ${extra}" style="--c:${TIPOS[nome][0]}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="${TIPOS[nome][1]}"/></svg>${nome}</span>`;
+const sprite = (n) => `../web/public/sprites/${n}.png`;
+const num = (n) => "#" + String(n).padStart(4, "0");
+
+const DEX = [
+  [810, "Grookey", "Planta", "Em posse"], [811, "Thwackey", "Planta", "Capturado"], [812, "Rillaboom", "Planta", "Visto"],
+  [813, "Scorbunny", "Fogo", "Em posse"], [816, "Sobble", "Água", "Em posse"], [25, "Pikachu", "Elétrico", "Em posse"],
+  [133, "Eevee", "Normal", "Capturado"], [94, "Gengar", "Fantasma", "Visto"], [448, "Lucario", "Lutador", "Em posse"],
+  [700, "Sylveon", "Fada", "Capturado"], [149, "Dragonite", "Dragão", "Visto"], [197, "Umbreon", "Sombrio", "Em posse"],
+  [282, "Gardevoir", "Psíquico", "Capturado"], [6, "Charizard", "Fogo", "Em posse"], [131, "Lapras", "Água", "Visto"],
+  [143, "Snorlax", "Normal", "Em posse"], [212, "Scizor", "Inseto", "Capturado"], [376, "Metagross", "Aço", "Visto"],
+  [445, "Garchomp", "Dragão", "Em posse"], [471, "Glaceon", "Gelo", "Capturado"],
+];
+
+// Dados de exemplo: o painel usa os do Grookey para todos.
+const bloco = (titulo, html) => `<h3>${titulo}</h3><div class="bloco">${html}</div>`;
+const caixaTexto = (valor, rotulo) => `<div><div class="contorno">${valor}</div><div class="legenda">${rotulo}</div></div>`;
+const relacao = (titulo, dano, lista) => `<div class="faixa"><span>${titulo}</span><span>${dano}</span></div><div class="tipos">${lista.map((t) => tipo(t)).join("")}</div>`;
+const evolucao = () => `<div class="cadeia">${[[810, "Grookey"], [811, "Thwackey"], [812, "Rillaboom"]].map(([n, nome], i) =>
+  `${i ? `<div class="seta">Nível ${i === 1 ? 16 : 35}</div>` : ""}<div class="estagio"><img src="${sprite(n)}" alt=""><small class="num">${num(n)}</small><b>${nome}</b></div>`).join("")}</div>`;
+
+const STATS = ["PS", "Ataque", "Defesa", "Ataque Especial", "Defesa Especial", "Velocidade"];
+const BASE = [50, 65, 50, 40, 40, 65];
+const valores = { Base: BASE, "Mín": [210, 121, 94, 76, 76, 121], "Máx": [304, 251, 218, 196, 196, 251] };
+function atributos(modo) {
+  const lista = valores[modo], teto = modo === "Base" ? 75 : 320;
+  return `<div class="segmentos cheio">${Object.keys(valores).map((m) => `<button data-modo="${m}" aria-pressed="${m === modo}">${m}</button>`).join("")}</div>`
+    + lista.map((v, i) => `<div class="atributo"><i style="width:${Math.min(100, v / teto * 100)}%"></i><span>${STATS[i]}</span><b style="left:calc(${Math.min(100, v / teto * 100)}% - 38px)">${v}</b></div>`).join("")
+    + (modo === "Base" ? `<div class="total">TOTAL<b>310</b></div>` : "");
+}
+
+const GOLPES = [[1, "Scratch", "Normal", 40, 100, 35, 1], [1, "Growl", "Normal", "-", 100, 40, 0], [6, "Branch Poke", "Planta", 40, 100, 40, 1],
+  [8, "Taunt", "Sombrio", "-", 100, 20, 0], [12, "Razor Leaf", "Planta", 55, 95, 25, 1], [17, "Screech", "Normal", "-", 85, 40, 0], [20, "Knock Off", "Sombrio", 65, 100, 20, 1]];
+
+const ABAS = {
+  info: () =>
+    `<div class="bloco">${tipo("Planta")}<div class="legenda">Tipo</div>
+       <div class="contorno" style="margin-bottom:12px">Marca o ritmo com o seu graveto, e o som devolve energia às plantas ao redor.<div class="legenda">Texto de exemplo</div></div>
+       <div class="par">${caixaTexto("5,0 kg", "Peso")}${caixaTexto("0,3 m", "Altura")}</div></div>`
+    + bloco("Habilidades", `<button class="pilula">Overgrow ⓘ</button><button class="pilula">Grassy Surge ⓘ</button><div class="legenda">Habilidade oculta</div>`)
+    + bloco("Atributos", `<div id="atributos">${atributos("Base")}</div>`)
+    + bloco("Relações de tipo", relacao("Fraco contra…", "2× de dano", ["Voador", "Veneno", "Inseto", "Fogo", "Gelo"]) + relacao("Resistente contra…", "½× de dano", ["Terrestre", "Água", "Planta", "Elétrico"]))
+    + bloco("Treinamento", caixaTexto("<b>1</b> Ataque", "EVs concedidos") + caixaTexto("<b>45</b> (~11,9% com Poké Bola e PS cheios)", "Índice de captura") + caixaTexto("<b>Médio lento</b> (1.059.860 de experiência)", "Crescimento") + `<div class="par">${caixaTexto("<b>50</b>", "Felicidade base")}${caixaTexto("<b>62</b>", "Experiência base")}</div>`)
+    + bloco("Reprodução", `<div class="genero"><span style="flex:87.5;background:#3f6f8c">♂ 87,5%</span><span style="flex:12.5;min-width:84px;background:#8c4560">12,5% ♀</span></div><div class="legenda">Distribuição de gênero</div><div class="par"><button class="pilula">Campo</button><button class="pilula">Planta</button></div><div class="legenda">Grupos de ovos</div>${caixaTexto("<b>20</b> ciclos", "Para chocar")}`),
+  golpes: () =>
+    `<div class="filtros" style="margin-bottom:10px"><div class="segmentos"><button aria-pressed="true">Nível</button><button aria-pressed="false">MT/DT</button><button aria-pressed="false">Ovo</button><button aria-pressed="false">Tutor</button></div></div>
+     <div class="golpes"><div class="linha titulo"><span>Nv.</span><span>Golpe</span><span>Poder</span><span>Prec.</span><span>PP</span></div>`
+    + GOLPES.map(([nv, nome, t, poder, prec, pp, fisico]) => `<div class="linha"><em>${nv}</em><b>${nome}</b><em>${poder}</em><em>${prec}%</em><em>${pp}</em>${tipo(t)}<span class="tipo categoria" style="--c:${fisico ? "#d4541f" : "#8b8b8b"}">${fisico ? "Físico" : "Status"}</span></div>`).join("") + "</div>",
+  evo: () => bloco("Cadeia evolutiva", evolucao()),
+  locais: () => bloco("Onde encontrar", `<button class="pilula">Slumbering Weald · Nv. 5 ›</button><div class="legenda">Exemplo de local</div>`),
+};
+
+const ficha = (rotulo, valor) => `<div class="ficha"><span>${rotulo}</span><b>${valor}</b></div>`;
+function mostrar(nomePokemon) {
+  const [n, nome, t] = DEX.find((p) => p[1] === nomePokemon);
+  document.documentElement.style.setProperty("--tipo", TIPOS[t][0]);
+  document.getElementById("dados").innerHTML =
+    `<div class="cabeca"><div class="palco"><img src="${sprite(n)}" alt=""></div><h2 class="nome">${nome} ♂</h2><p>${num(n)} · Nv. 24</p></div>`
+    + `<div class="bloco">${tipo(t)}<div class="legenda">Tipo</div>`
+    + ficha("Natureza", "Adamant") + ficha("Habilidade", "Overgrow") + ficha("Item", "Nenhum") + ficha("Treinador", "Gus") + `</div>`
+    + `<div class="bloco">` + STATS.map((s, i) => `<div class="atributo"><i style="width:${BASE[i]}%"></i><span>${s}</span><b style="right:14px">${BASE[i]}</b></div>`).join("") + `</div>`
+    + `<div class="bloco">` + ["Scratch", "Branch Poke", "Razor Leaf", "Knock Off"].map((g) => `<button class="pilula">${g}</button>`).join("") + `</div>`;
+}
+
+let atual = 0, aba = "info";
+const $ = (id) => document.getElementById(id);
+
+function selecionar(i) {
+  atual = i;
+  const [n, nome, t] = DEX[i];
+  document.documentElement.style.setProperty("--tipo", TIPOS[t][0]);
+  $("grande").src = sprite(n);
+  $("numero").textContent = num(n);
+  $("titulo").textContent = nome;
+  $("especie").innerHTML = t;
+  const prox = DEX[(i + 1) % DEX.length];
+  $("proximo").innerHTML = `<img src="${sprite(prox[0])}" alt=""><span><small class="num">${num(prox[0])}</small><br><b>${prox[1]}</b></span> ›`;
+  document.querySelectorAll(".carta").forEach((c, j) => c.setAttribute("aria-pressed", j === i));
+}
+
+$("grade").innerHTML = DEX.map(([n, nome, t, situacao], i) =>
+  `<li><button class="carta" data-i="${i}" style="--c:${TIPOS[t][0]}"><span class="disco"><img src="${sprite(n)}" alt=""></span><span class="num">${num(n)}</span><b>${nome}</b><span class="situacao">${situacao}</span></button></li>`).join("");
+
+document.querySelectorAll(".espacos").forEach((caixa, k) => {
+  caixa.innerHTML = Array.from({ length: 30 }, (_, i) => {
+    const p = DEX[(i * 3 + k * 5) % DEX.length];
+    return i < (k ? 12 : 21)
+      ? `<button class="espaco" style="--c:${TIPOS[p[2]][0]}" title="${p[1]}" aria-pressed="false" data-tipo="${p[2]}"><img src="${sprite(p[0])}" alt="${p[1]}"></button>`
+      : `<button class="espaco vazio" aria-label="Vazio"></button>`;
+  }).join("");
+});
+
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("button");
+  if (!b) return;
+  if (b.dataset.i) selecionar(Number(b.dataset.i));
+  if (b.id === "proximo") selecionar((atual + 1) % DEX.length);
+  if (b.dataset.tela) {
+    document.querySelectorAll(".tela").forEach((t) => t.classList.toggle("ativa", t.id === b.dataset.tela));
+    document.querySelectorAll("[data-tela]").forEach((x) => x.toggleAttribute("aria-current", x === b));
+  }
+  if (b.dataset.aba) {
+    aba = b.dataset.aba;
+    document.querySelectorAll("[data-aba]").forEach((x) => x.setAttribute("aria-selected", x === b));
+    $("corpo").innerHTML = ABAS[aba]();
+    $("corpo").scrollTop = 0;
+  }
+  if (b.dataset.modo) $("atributos").innerHTML = atributos(b.dataset.modo);
+  if (b.dataset.tipo) {
+    document.querySelectorAll(".espaco").forEach((x) => x.setAttribute("aria-pressed", x === b));
+    mostrar(b.title);
+  }
+  if (b.id === "abrirConfig") $("config").showModal();
+});
+
+$("corpo").innerHTML = ABAS[aba]();
+selecionar(0);
+mostrar("Grookey");
+selecionar(0);
+</script>
+</body>
+</html>
