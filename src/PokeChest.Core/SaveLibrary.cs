@@ -6,7 +6,7 @@ using PKHeX.Core;
 namespace PokeChest.Core;
 
 /// <summary>Sem Game, o arquivo registrado não pôde ser lido.</summary>
-public sealed record SaveSummary(string Id, string Path, string? Game, string? Trainer);
+public sealed record SaveSummary(string Id, string Path, string? Game, string? Trainer, DateTime? Modified);
 
 /// <summary>
 /// Saves que o app lembra. Guarda só os caminhos e relê o arquivo quando ele muda.
@@ -47,7 +47,8 @@ public sealed class SaveLibrary(string indexFile)
                 .Select(path =>
                 {
                     var save = Load(path).Save;
-                    return new SaveSummary(Id(path), path, save is null ? null : SaveReader.GameName(save), save?.OT);
+                    return new SaveSummary(Id(path), path, save is null ? null : SaveReader.GameName(save), save?.OT,
+                        File.Exists(path) ? File.GetLastWriteTime(path) : null);
                 })
                 .ToList();
         }
@@ -61,6 +62,16 @@ public sealed class SaveLibrary(string indexFile)
             return path is not null && Load(path).Save is { } save ? SaveReader.Read(save) : null;
         }
     }
+
+    /// <summary>Os caminhos registrados.</summary>
+    public IReadOnlySet<string> Paths()
+    {
+        lock (gate) return ReadPaths().ToHashSet();
+    }
+
+    public void RemovePath(string path) => Remove(Id(path));
+
+    public static string IdOf(string path) => Id(System.IO.Path.GetFullPath(path));
 
     internal string? PathOf(string id)
     {
@@ -93,7 +104,8 @@ public sealed class SaveLibrary(string indexFile)
 
         try
         {
-            var save = SaveReader.Open(File.ReadAllBytes(path));
+            var bytes = SaveContainer.Extract(path, File.ReadAllBytes(path));
+            var save = bytes is null ? null : SaveReader.Open(bytes);
             var loaded = new Loaded(file.LastWriteTimeUtc, save, save is null ? null : SavePokedex.Read(save));
             cache[path] = loaded;
             return loaded;

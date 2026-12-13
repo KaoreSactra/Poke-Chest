@@ -27,6 +27,15 @@ public sealed class Storage(SaveLibrary library, string dataFolder)
     private readonly Vault vault = new(Path.Combine(dataFolder, "vault.json"));
     private readonly Lock gate = new();
 
+    /// <summary>Avisa que o app gravou num save (para o envio ao console).</summary>
+    public event Action<string>? SaveWritten;
+
+    /// <summary>Mexer num arquivo de save sem que um movimento esteja acontecendo junto.</summary>
+    public T Exclusive<T>(Func<T> action)
+    {
+        lock (gate) return action();
+    }
+
     public IReadOnlyList<BoxInfo> VaultBoxes()
     {
         lock (gate)
@@ -367,8 +376,9 @@ public sealed class Storage(SaveLibrary library, string dataFolder)
 
         var written = File.GetLastWriteTimeUtc(path);
         var bytes = File.ReadAllBytes(path);
-        // O PKHeX pode descriptografar sobre o próprio vetor: o original fica numa cópia.
-        var save = SaveReader.Open(bytes.ToArray())
+        // O PKHeX pode descriptografar sobre o próprio vetor: ele recebe uma cópia.
+        var content = SaveContainer.Extract(path, bytes);
+        var save = (content is null ? null : SaveReader.Open(content))
             ?? throw new MoveException("O arquivo não é mais um save reconhecido.");
         return new OpenSave(id, path, bytes, written, save);
     }
@@ -388,18 +398,20 @@ public sealed class Storage(SaveLibrary library, string dataFolder)
         if (File.GetLastWriteTimeUtc(save.Path) != save.Written)
             throw new MoveException("O save foi alterado por outro programa. Tente de novo.");
 
-        Backup(save);
-        Files.Replace(save.Path, content);
+        Backup(save.Id, save.Path, save.Original);
+        Files.Replace(save.Path, SaveContainer.Pack(save.Path, save.Original, content));
         library.Forget(save.Path);
+        SaveWritten?.Invoke(save.Path);
     }
 
-    private void Backup(OpenSave save)
+    /// <summary>Guarda uma cópia de um arquivo de save antes de substituí-lo.</summary>
+    internal void Backup(string id, string path, byte[] content)
     {
-        var folder = Path.Combine(dataFolder, "backups", save.Id);
+        var folder = Path.Combine(dataFolder, "backups", id);
         Directory.CreateDirectory(folder);
         File.WriteAllBytes(
-            Path.Combine(folder, $"{DateTime.Now:yyyyMMdd-HHmmss-fff}-{Path.GetFileName(save.Path)}"),
-            save.Original);
+            Path.Combine(folder, $"{DateTime.Now:yyyyMMdd-HHmmss-fff}-{Path.GetFileName(path)}"),
+            content);
 
         foreach (var old in Directory.GetFiles(folder).OrderDescending().Skip(BackupsKept))
             File.Delete(old);

@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Configuration;
 using PokeChest.Core;
+using PokeChest.Core.Ftp;
 
 namespace PokeChest.Server;
 
@@ -10,7 +11,7 @@ namespace PokeChest.Server;
 public static class AppServer
 {
     public static WebApplication Create(
-        string url, string webRoot, SaveLibrary library, Storage storage, Preferences preferences)
+        string url, string webRoot, SaveLibrary library, Storage storage, Preferences preferences, SyncService sync)
     {
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions
         {
@@ -40,6 +41,8 @@ public static class AppServer
             return Results.NoContent();
         });
         app.MapGet("/api/progress", () => storage.Progress());
+
+        ConsoleRoutes.Map(app, sync);
 
         app.MapGet("/api/settings", () => preferences.Read());
         app.MapPut("/api/settings", (Settings settings) =>

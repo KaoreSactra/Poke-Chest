@@ -21,7 +21,13 @@ export type Save = {
 };
 
 /** Sem game, o arquivo não pôde ser lido. */
-export type SaveSummary = { id: string; path: string; game: string | null; trainer: string | null };
+export type SaveSummary = {
+  id: string;
+  path: string;
+  game: string | null;
+  trainer: string | null;
+  modified: string | null;
+};
 
 export type Progress = { seen: string[]; caught: string[]; owned: string[] };
 
@@ -124,4 +130,55 @@ export async function writeSettings(settings: Settings) {
     body: JSON.stringify(settings),
   });
   if (!response.ok) throw new Error(`Falha ao salvar (${response.status}).`);
+}
+
+// ---------- consoles ----------
+
+export type ConsoleInfo = {
+  id: string;
+  name: string;
+  host: string;
+  port: number;
+  user: string;
+  intervalMinutes: number;
+  hasPassword: boolean;
+};
+
+export type ConsoleLink = { id: string; consoleId: string; folder: string; sendBack: boolean; saveId: string | null };
+
+export type LinkStatus = { id: string; kind: "ok" | "trabalhando" | "pendente" | "conflito" | "erro"; message: string; at: string };
+
+export type SyncState = { revision: number; links: LinkStatus[] };
+
+export type RemoteEntry = { name: string; folder: boolean };
+
+export const readSync = () => get<SyncState>("/api/sync");
+export const readConsoles = () => get<{ consoles: ConsoleInfo[]; links: ConsoleLink[] }>("/api/consoles");
+
+async function call(method: string, url: string, body?: unknown) {
+  const response = await fetch(url, {
+    method,
+    headers: body === undefined ? undefined : { "Content-Type": "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  if (response.ok) return;
+  const result = await response.json().catch(() => null);
+  throw new Error(result?.error ?? `Falha (${response.status}).`);
+}
+
+export const saveConsole = (console: Omit<ConsoleInfo, "hasPassword"> & { password: string }) =>
+  call("PUT", "/api/consoles", console);
+export const removeConsole = (id: string) => call("DELETE", `/api/consoles/${id}`);
+export const addLink = (consoleId: string, folder: string, sendBack: boolean) =>
+  call("POST", `/api/consoles/${consoleId}/links`, { folder, sendBack });
+export const setSendBack = (id: string, sendBack: boolean) => call("PUT", `/api/links/${id}`, { sendBack });
+export const removeLink = (id: string) => call("DELETE", `/api/links/${id}`);
+export const syncLink = (id: string) => call("POST", `/api/links/${id}/sync`);
+export const resolveLink = (id: string, keepConsole: boolean) => call("POST", `/api/links/${id}/resolve`, { keepConsole });
+
+export async function browseConsole(id: string, folder: string): Promise<RemoteEntry[]> {
+  const response = await fetch(`/api/consoles/${id}/browse?folder=${encodeURIComponent(folder)}`);
+  const body = await response.json().catch(() => null);
+  if (!response.ok) throw new Error(body?.error ?? `Falha (${response.status}).`);
+  return body as RemoteEntry[];
 }

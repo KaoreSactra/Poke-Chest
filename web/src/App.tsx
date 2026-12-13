@@ -3,15 +3,18 @@ import { Boxes } from "./Boxes";
 import { Dex } from "./Dex";
 import { DexPanel } from "./DexPanel";
 import type { Pick } from "./dexData";
-import { Settings } from "./Settings";
+import { Settings, type SettingsTab } from "./Settings";
 import { Rail, TitleBar, type Screen } from "./TitleBar";
 import { useSaves } from "./useSaves";
 import { useSettings } from "./useSettings";
+import { useSync } from "./useSync";
 import { drag, ownFrame } from "./window";
 
 export function App() {
   const [screen, setScreen] = useState<Screen>("dex");
   const library = useSaves();
+  const status = useSync(library.refresh);
+  const [settingsTab, setSettingsTab] = useState<SettingsTab>("geral");
   const preferences = useSettings();
   // Modo Pokémon: não visto é silhueta; visto e não capturado fica sem cor.
   const look = useMemo(() => {
@@ -28,7 +31,14 @@ export function App() {
   return (
     <>
       <Rail screen={screen} onScreen={setScreen} />
-      <TitleBar onSettings={() => settings.current?.showModal()} />
+      <TitleBar
+        status={status}
+        onSettings={() => settings.current?.showModal()}
+        onSync={() => {
+          setSettingsTab("consoles");
+          settings.current?.showModal();
+        }}
+      />
       <div className="content">
         <main key={screen}>
           {screen === "dex" ? (
@@ -42,7 +52,14 @@ export function App() {
         )}
       </div>
 
-      <Settings ref={settings} library={library} preferences={preferences} />
+      <Settings
+        ref={settings}
+        library={library}
+        preferences={preferences}
+        status={status}
+        tab={settingsTab}
+        onTab={setSettingsTab}
+      />
 
       {ownFrame && <div className="resize-grip" onPointerDown={drag("resize")} aria-hidden="true" />}
     </>

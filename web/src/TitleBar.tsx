@@ -1,3 +1,4 @@
+import type { LinkStatus } from "./api";
 import { Icon, Mark } from "./icons";
 import { drag, ownFrame, send } from "./window";
 
@@ -20,7 +21,16 @@ export function Rail({ screen, onScreen }: { screen: Screen; onScreen: (screen: 
   );
 }
 
-export function TitleBar({ onSettings }: { onSettings: () => void }) {
+/** Resumo da sincronização: o que pede atenção vem primeiro. */
+function summary(status: LinkStatus[]) {
+  const find = (kind: LinkStatus["kind"]) => status.find((item) => item.kind === kind);
+  return find("conflito") ?? find("trabalhando") ?? find("erro") ?? find("pendente") ?? find("ok");
+}
+
+type Props = { status: LinkStatus[]; onSettings: () => void; onSync: () => void };
+
+export function TitleBar({ status, onSettings, onSync }: Props) {
+  const current = summary(status);
   return (
     <header
       className="titlebar"
@@ -32,6 +42,12 @@ export function TitleBar({ onSettings }: { onSettings: () => void }) {
       <strong>PokeChest</strong>
       <small>seu baú vivo</small>
       <div className="window-buttons">
+        {current && (
+          <button className={`sinal ${current.kind}`} onClick={onSync} title={current.message}>
+            <i />
+            {{ ok: "Console em dia", trabalhando: "Sincronizando", pendente: "A enviar", conflito: "Conflito", erro: "Sem console" }[current.kind]}
+          </button>
+        )}
         <button className="engrenagem" onClick={onSettings} aria-label="Configurações" title="Configurações">
           <Icon name="config" />
         </button>

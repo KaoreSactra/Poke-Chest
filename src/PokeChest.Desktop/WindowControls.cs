@@ -8,7 +8,7 @@ namespace PokeChest.Desktop;
 /// <summary>Atende os pedidos da interface que só a janela pode fazer.</summary>
 internal static class WindowControls
 {
-    private sealed record Message(string Type, double Dx = 0, double Dy = 0, double Scale = 1);
+    private sealed record Message(string Type, double Dx = 0, double Dy = 0, double Scale = 1, int[]? Indexes = null);
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
@@ -16,6 +16,7 @@ internal static class WindowControls
     {
         var origin = Point.Empty;
         var size = Size.Empty;
+        var import = new SaveImport(window, library, Json);
 
         window.RegisterWebMessageReceivedHandler((_, text) =>
         {
@@ -30,7 +31,13 @@ internal static class WindowControls
             switch (message.Type)
             {
                 case "add-save":
-                    AddSaves(window, library);
+                    import.AddFiles();
+                    break;
+                case "scan-folder":
+                    import.ScanFolder();
+                    break;
+                case "import":
+                    import.Add(message.Indexes ?? []);
                     break;
                 case "minimize":
                     window.SetMinimized(true);
@@ -53,16 +60,5 @@ internal static class WindowControls
                     break;
             }
         });
-    }
-
-    private static void AddSaves(PhotinoWindow window, SaveLibrary library)
-    {
-        var paths = window.ShowOpenFile("Escolha os saves (main, SaveData.bin, savedata.bin)", multiSelect: true);
-        var rejected = paths
-            .Where(path => !string.IsNullOrEmpty(path) && !library.Add(path))
-            .Select(Path.GetFileName)
-            .ToList();
-
-        window.SendWebMessage(JsonSerializer.Serialize(new { type = "saves-changed", rejected }, Json));
     }
 }

@@ -13,23 +13,35 @@ export const ownFrame = new URLSearchParams(location.search).get("moldura") === 
 // Na visão web (navegador) não há janela para abrir arquivos.
 export const desktop = typeof window.external?.sendMessage === "function";
 
-export type WindowCommand = "minimize" | "maximize" | "close" | "grab" | "move" | "resize" | "add-save";
+export type WindowCommand =
+  | "minimize" | "maximize" | "close" | "grab" | "move" | "resize"
+  | "add-save" | "scan-folder" | "import";
 
-export type SavesChanged = { type: "saves-changed"; rejected: string[] };
+export type Candidate = { path: string; game: string; trainer: string; modified: string; added: boolean };
 
-const listeners = new Set<(change: SavesChanged) => void>();
-window.external?.receiveMessage?.((message) => {
-  const change = JSON.parse(message) as SavesChanged;
-  if (change.type === "saves-changed") listeners.forEach((listener) => listener(change));
+export type AppMessage =
+  | { type: "saves-changed"; rejected: (string | null)[] }
+  | { type: "scanning" }
+  | { type: "scan-result"; candidates: Candidate[]; error?: string };
+
+const listeners = new Set<(message: AppMessage) => void>();
+window.external?.receiveMessage?.((text) => {
+  const message = JSON.parse(text) as AppMessage;
+  listeners.forEach((listener) => listener(message));
 });
 
-export function onSavesChanged(listener: (change: SavesChanged) => void) {
+export function onMessage(listener: (message: AppMessage) => void) {
   listeners.add(listener);
   return () => void listeners.delete(listener);
 }
 
 export function send(type: WindowCommand, dx = 0, dy = 0) {
   window.external.sendMessage?.(JSON.stringify({ type, dx, dy, scale: window.devicePixelRatio }));
+}
+
+/** Adiciona os itens marcados da última busca em pasta. */
+export function importFound(indexes: number[]) {
+  window.external.sendMessage?.(JSON.stringify({ type: "import", indexes }));
 }
 
 /** Arrastar para mover ou redimensionar a janela. */

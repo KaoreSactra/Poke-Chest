@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Hosting;
 using Photino.NET;
 using PokeChest.Core;
+using PokeChest.Core.Ftp;
 using PokeChest.Server;
 
 namespace PokeChest.Desktop;
@@ -18,10 +19,13 @@ internal static class Program
         var library = new SaveLibrary(Path.Combine(data, "saves.json"));
         var storage = new Storage(library, data);
         var preferences = new Preferences(Path.Combine(data, "settings.json"));
+        using var sync = new SyncService(data, library, storage);
 
         // Porta 0: o sistema escolhe uma livre.
-        var server = AppServer.Create("http://127.0.0.1:0", Path.Combine(AppContext.BaseDirectory, "wwwroot"), library, storage, preferences);
+        var server = AppServer.Create("http://127.0.0.1:0", Path.Combine(AppContext.BaseDirectory, "wwwroot"), library, storage, preferences, sync);
         server.Start();
+        // Em segundo plano: a janela abre sem esperar o console.
+        sync.Start();
 
         // No macOS fica a moldura do sistema; nos demais, a barra de título é da interface.
         var ownFrame = !OperatingSystem.IsMacOS();

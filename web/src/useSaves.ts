@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { listSaves, readProgress, type Progress, type SaveSummary } from "./api";
-import { onSavesChanged } from "./window";
+import { onMessage } from "./window";
 
 /** Saves registrados e o que já foi visto, capturado e guardado em todos eles. */
 export function useSaves() {
@@ -26,9 +26,10 @@ export function useSaves() {
     refresh();
     // O jogo ou o FTP podem ter mudado o arquivo enquanto o app estava em segundo plano.
     window.addEventListener("focus", refresh);
-    const stop = onSavesChanged(({ rejected }) => {
+    const stop = onMessage((message) => {
+      if (message.type !== "saves-changed") return;
       refresh().then(() => {
-        if (rejected.length) setError(`Não são saves de Switch: ${rejected.join(", ")}`);
+        if (message.rejected.length) setError(`Não são saves de Switch: ${message.rejected.join(", ")}`);
       });
     });
     return () => {

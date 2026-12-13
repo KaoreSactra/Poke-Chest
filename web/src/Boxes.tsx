@@ -206,7 +206,7 @@ export function Boxes({ library }: { library: Library }) {
             )}
           </div>
           {current && <p className="note">{current.path}</p>}
-          {saves.length === 0 && <p>Adicione os saves dos seus jogos de Switch em ⚙ Configurações.</p>}
+          {saves.length === 0 && <p>Adicione saves ou um console em Configurações.</p>}
 
           {shown && (
             <>
