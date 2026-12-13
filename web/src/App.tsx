@@ -2,6 +2,7 @@ import { useCallback, useMemo, useRef, useState } from "react";
 import { Boxes } from "./Boxes";
 import { Dex } from "./Dex";
 import { DexPanel } from "./DexPanel";
+import { FirstRun } from "./FirstRun";
 import { Gardens } from "./Garden";
 import type { Pick } from "./dexData";
 import { PetPicker } from "./PetPicker";
@@ -35,6 +36,7 @@ export function App() {
 
   return (
     <>
+      <FirstRun />
       <Rail screen={screen} onScreen={setScreen} onPet={() => setPicking(true)} />
       <TitleBar
         status={status}

@@ -120,6 +120,15 @@ export async function moveMany(sources: { from: SlotRef; hash: string }[], start
   return body as BatchResult;
 }
 
+export type AssetStatus = { needed: boolean; running: boolean; done: number; total: number; error: string | null };
+
+export const readAssets = () => get<AssetStatus>("/api/assets");
+
+export async function downloadAssets() {
+  const response = await fetch("/api/assets/download", { method: "POST" });
+  if (!response.ok) throw new Error(`Falha (${response.status}).`);
+}
+
 export async function removeSave(id: string) {
   const response = await fetch(`/api/saves/${id}`, { method: "DELETE" });
   if (!response.ok) throw new Error(`Falha ao remover (${response.status}).`);

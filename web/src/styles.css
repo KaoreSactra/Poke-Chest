@@ -492,3 +492,10 @@ dialog.escolher { width: min(640px, 94vw); }
 .capturados button:hover, .capturados button:focus-visible { background: #ffffff14; }
 .capturados .sprite { width: 72px; height: 72px; }
 .capturados button.shiny { background: #f4c56222; color: var(--ouro); }
+
+/* ---------- primeiro uso: baixar os sprites ---------- */
+.primeiro { position: fixed; inset: 46px 0 0; z-index: 30; display: grid; place-items: center; background: #05060ae6; }
+.primeiro > div { display: grid; justify-items: center; gap: 6px; width: min(420px, 90vw); padding: 24px; text-align: center; background: var(--chapa); border: 1px solid var(--line); border-radius: 26px; }
+.primeiro .marca { width: 64px; height: 64px; margin: 0; }
+.primeiro h2 { font-size: 1rem; }
+.primeiro progress { width: 100%; accent-color: var(--t1); }

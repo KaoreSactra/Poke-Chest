@@ -45,8 +45,11 @@ internal static class Program
             if (preferences.Read().StartWithSystem) Startup.Apply(true);
         }
 
+        var webRoot = Path.Combine(AppContext.BaseDirectory, "wwwroot");
+        using var assets = new Assets(Path.Combine(data, "assets"), webRoot);
+
         // Porta 0: o sistema escolhe uma livre.
-        var server = AppServer.Create("http://127.0.0.1:0", Path.Combine(AppContext.BaseDirectory, "wwwroot"), library, storage, preferences, sync);
+        var server = AppServer.Create("http://127.0.0.1:0", webRoot, library, storage, preferences, sync, assets);
         server.Start();
         // Em segundo plano: a janela abre sem esperar o console.
         sync.Start();

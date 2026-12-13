@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.FileProviders;
 using PokeChest.Core;
 using PokeChest.Core.Ftp;
 
@@ -11,7 +12,7 @@ namespace PokeChest.Server;
 public static class AppServer
 {
     public static WebApplication Create(
-        string url, string webRoot, SaveLibrary library, Storage storage, Preferences preferences, SyncService sync)
+        string url, string webRoot, SaveLibrary library, Storage storage, Preferences preferences, SyncService sync, Assets assets)
     {
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions
         {
@@ -25,6 +26,15 @@ public static class AppServer
         var app = builder.Build();
         app.UseDefaultFiles();
         app.UseStaticFiles();
+        // Sprites e textos baixados no primeiro uso; a interface pede pelos mesmos endereços.
+        Directory.CreateDirectory(assets.Folder);
+        app.UseStaticFiles(new StaticFileOptions { FileProvider = new PhysicalFileProvider(assets.Folder) });
+        app.MapGet("/api/assets", () => assets.Status());
+        app.MapPost("/api/assets/download", () =>
+        {
+            assets.Start();
+            return Results.Accepted();
+        });
 
         app.MapGet("/api/dex", () => Dex.All());
 

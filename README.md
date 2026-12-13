@@ -50,6 +50,14 @@
 
 <br clear="right">
 
+## Baixar (Windows)
+
+1. Pegue o `.zip` na [página de versões](https://github.com/KaoreSactra/Poke-Chest/releases/latest).
+2. Descompacte onde quiser e abra `PokeChest.exe`.
+3. Na primeira vez, clique em **Baixar agora**: o app busca os sprites e textos (cerca de 30 MB).
+
+O executável não é assinado, então o Windows pode pedir **Mais informações → Executar assim mesmo**.
+
 ## Antes de usar
 
 - **Mover grava no arquivo do save.** O original é copiado antes para `PokeChest/backups`. Comece testando com cópias.
@@ -83,6 +91,8 @@ dotnet publish src/PokeChest.Desktop -c Release -r win-x64 --self-contained -o p
 
 Troque `win-x64` por `linux-x64`, `osx-arm64` ou `osx-x64`. Se o app estiver na bandeja, use **Sair** antes de compilar.
 
+Para distribuir, acrescente `-p:SemArtes=true`: o pacote sai sem os sprites e textos da Nintendo, e o app os baixa no primeiro uso.
+
 ## Onde ficam os dados
 
 Na pasta `PokeChest` dos dados do usuário (no Windows, `%APPDATA%\PokeChest`):
@@ -95,6 +105,7 @@ Na pasta `PokeChest` dos dados do usuário (no Windows, `%APPDATA%\PokeChest`):
 | `originals/` | Pokémon como eram antes de uma conversão |
 | `consoles.json` | consoles e o que sincronizar |
 | `console/` | saves baixados por FTP |
+| `assets/` | sprites e textos baixados no primeiro uso |
 
 ## Pastas do código
 

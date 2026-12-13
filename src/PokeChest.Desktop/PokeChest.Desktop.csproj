@@ -9,6 +9,8 @@
     <ProjectReference Include="..\PokeChest.Server\PokeChest.Server.csproj" />
     <!-- Gerado por `npm run build` em web/ -->
     <None Include="wwwroot\**" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Para distribuir (-p:SemArtes=true): sem as artes e textos da Nintendo, que o app baixa no primeiro uso. -->
+    <None Remove="wwwroot\sprites\**;wwwroot\data\**" Condition="'$(SemArtes)' == 'true'" />
     <None Include="assets\app.ico;assets\app.png" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>
