@@ -1,0 +1,373 @@
+// PokeChest: o que sobrou da importação de cartão (removida): a linha de cartão que a lista de depósito
+// da GTS ainda usa. Trazido de ui_card_import.cpp do pkHouse.
+
+#include "ui.h"
+#include "card_import.h"
+#include "species_converter.h"
+#include "met_info.h"
+#include "move_types.h"
+#include "i18n.h"
+#include "ui_util.h"
+
+#include <algorithm>
+#include <cctype>
+#include <cstdio>
+#include <string>
+#include <sys/stat.h>
+
+
+// --- List popup (UI 2.0) --------------------------------------------------
+//
+// Rows are labelled from the filename, as before; a row whose card has been
+// read once (the preview decodes the highlighted one) shows what it holds.
+
+namespace {
+
+constexpr int CI_W = 1120, CI_H = 620;
+constexpr int CI_HEAD = 68, CI_FOOT = 52;
+constexpr int CI_LIST_W = 472;
+constexpr int CI_ROW_H = 60, CI_PITCH = 66;
+constexpr int CI_EMPTY_W = 760, CI_EMPTY_H = 380;
+
+// "Rhyhorn - LGPE - [SA]": the name, the game tag and the flags.
+struct CardLabel {
+    std::string name;
+    std::string tag;
+    bool shiny = false, alpha = false, egg = false;
+};
+
+CardLabel parseCardLabel(const std::string& label) {
+    CardLabel out;
+    std::vector<std::string> parts;
+    size_t start = 0;
+    while (true) {
+        const size_t sep = label.find(" - ", start);
+        parts.push_back(label.substr(start, sep == std::string::npos ? std::string::npos : sep - start));
+        if (sep == std::string::npos) break;
+        start = sep + 3;
+    }
+    out.name = parts[0];
+    for (size_t i = 1; i < parts.size(); i++) {
+        // Flags as the exporter writes them: "[S]", "[A]", "[E]" or any mix.
+        const std::string& p = parts[i];
+        if (p.size() >= 3 && p.front() == '[' && p.back() == ']'
+            && p.find_first_not_of("SAE", 1) == p.size() - 1) {
+            out.shiny = p.find('S') != std::string::npos;
+            out.alpha = p.find('A') != std::string::npos;
+            out.egg   = p.find('E') != std::string::npos;
+            continue;
+        }
+        bool code = !parts[i].empty() && parts[i].size() <= 6;
+        for (char c : parts[i])
+            if (!std::isalnum(static_cast<unsigned char>(c))) code = false;
+        if (code && out.tag.empty()) out.tag = parts[i];
+        else { out.name = label; out.tag.clear(); out.shiny = out.alpha = out.egg = false; break; }  // not our shape
+    }
+    return out;
+}
+
+// First two characters, whole UTF-8 sequences, for a tile with no sprite yet.
+std::string initials(const std::string& s) {
+    size_t i = 0;
+    for (int n = 0; n < 2 && i < s.size(); n++) {
+        i++;
+        while (i < s.size() && (static_cast<unsigned char>(s[i]) & 0xC0) == 0x80) i++;
+    }
+    return s.substr(0, i);
+}
+
+std::string stripLabel(std::string l) {
+    while (!l.empty() && (l.back() == ':' || l.back() == ' ')) l.pop_back();
+    return l;
+}
+
+} // anonymous namespace
+
+void UI::fillCardRowInfo(CardRowInfo& r, const CardPayload::Parsed& parsed) {
+    if (parsed.result != CardPayload::Result::Ok) return;
+    const Pokemon& pkm = parsed.pkm;
+    r.known   = true;
+    r.species = pkm.species();
+    r.form    = pkm.form();
+    r.shiny   = pkm.isShiny();
+    r.egg     = pkm.isEgg();
+    r.alpha   = pkm.isAlpha();
+    r.gender  = pkm.gender();
+    r.level   = pkm.level();
+    r.ot      = pkm.otName();
+    r.version = VersionName::get(pkm.originVersion());
+}
+
+void UI::drawCardRow(const CardFile& file, const CardRowInfo& info, int lx, int ry, int lw, bool cur) {
+    TTF_Font* fTag  = uiFont(11, true);
+    TTF_Font* fName = uiFont(17, true);
+    TTF_Font* fLv   = uiFont(13);
+    TTF_Font* fSub  = uiFont(13);
+    auto tintedIcon = [&](SDL_Texture* ic, SDL_Rect dst, SDL_Color c) {
+        if (!ic) return;
+        SDL_SetTextureColorMod(ic, c.r, c.g, c.b);
+        SDL_RenderCopy(renderer_, ic, nullptr, &dst);
+        SDL_SetTextureColorMod(ic, 255, 255, 255);
+    };
+    const CardLabel lab = parseCardLabel(file.label);
+    const int cy = ry + CI_ROW_H / 2;
+    if (cur) {
+        strokeRounded(lx - 6, ry - 6, lw + 12, CI_ROW_H + 12, 16, 3, T().accent);
+        fillRounded(lx, ry, lw, CI_ROW_H, 11, T().slotFull);
+    }
+    const bool shiny = info.known ? info.shiny : lab.shiny;
+    const bool alpha = info.known ? info.alpha : lab.alpha;
+    const bool egg   = info.known ? info.egg   : lab.egg;
+
+    // Sprite once read, the name's first letters until then.
+    const int tx = lx + 12;
+    fillRounded(tx, cy - 20, 40, 40, 9, T().slotFull);
+    if (info.known) {
+        drawSpriteFit(spriteFor(info.species, info.form, info.shiny, info.egg), tx + 20, cy, 36);
+    } else if (file.hasSpecies) {
+        // Named by a newer export: the sprite is known from the filename.
+        drawSpriteFit(spriteFor(file.species, file.form, lab.shiny,
+                                lab.egg || file.species == 0), tx + 20, cy, 36);
+    } else {
+        drawTextCentered(initials(lab.name), tx + 20, cy, shiny ? T().accent : T().textDim, uiFont(15, true));
+    }
+    // Marks on the tile's corners: shiny top left, alpha top right, egg
+    // bottom right.
+    if (shiny) tintedIcon(iconShiny_, {tx - 5, cy - 25, 12, 12}, T().accent);
+    if (alpha) tintedIcon(iconAlpha_, {tx + 40 - 7, cy - 25, 12, 12}, T().accent);
+    if (egg)   drawSpriteFit(getSprite(0), tx + 40 - 1, cy + 20 - 1, 16);
+
+    int right = lx + lw - 14;
+    if (!lab.tag.empty()) {
+        const int w = measureTextTracked(lab.tag, fTag, 1) + 14;
+        right -= w;
+        fillRounded(right, cy - 11, w, 22, 6, T().bg);
+        drawTextTracked(lab.tag, right + 7, cy - TTF_FontHeight(fTag) / 2, T().textDim, fTag, 1);
+        right -= 8;
+    }
+
+    const int nx = tx + 54, nw = right - nx - 6;
+    if (info.known) {
+        std::string name = SpeciesName::get(info.species);
+        if (info.egg) name += " - " + i18n::get(StrKey::Egg);
+        std::string gender;
+        SDL_Color gc = T().text;
+        if (!info.egg && info.gender == 0) { gender = "\xe2\x99\x82"; gc = T().genderMale; }
+        if (!info.egg && info.gender == 1) { gender = "\xe2\x99\x80"; gc = T().genderFemale; }
+        const std::string lv = info.egg ? std::string() : i18n::get(StrKey::LvPrefix) + std::to_string(info.level);
+        const int tail = (gender.empty() ? 0 : textWidth(gender, fName) + 6) + (lv.empty() ? 0 : textWidth(lv, fLv) + 8);
+        const std::string nm = fitText(name, fName, nw - tail);
+        drawText(nm, nx, cy - 21, T().text, fName);
+        int ex = nx + textWidth(nm, fName) + 6;
+        if (!gender.empty()) { drawText(gender, ex, cy - 21, gc, fName); ex += textWidth(gender, fName) + 8; }
+        if (!lv.empty()) drawText(lv, ex, cy - 18, T().textDim, fLv);
+        std::string sub = i18n::fmt(StrKey::ChipOt, info.ot);
+        if (!info.version.empty()) sub += " \xc2\xb7 " + info.version;
+        drawText(fitText(sub, fSub, nw), nx, cy + 3, T().textDim, fSub);
+    } else {
+        drawText(fitText(lab.name, fName, nw), nx, cy - 21, T().text, fName);
+        drawText(fitText(file.filename, fSub, nw), nx, cy + 3, T().textMuted, fSub);
+    }
+}
+
+// --- Preview ------------------------------------------------------------------
+
+namespace {
+
+// One place mapping a validation result to the string shown for it, used by
+// both the preview pane and the failure dialog.
+const char* cardResultKey(CardPayload::Result r) {
+    switch (r) {
+        case CardPayload::Result::UnsupportedVersion: return StrKey::CardNewerVersion;
+        case CardPayload::Result::Truncated:
+        case CardPayload::Result::BadChecksum:
+        case CardPayload::Result::BadPokemonChecksum: return StrKey::CardDamaged;
+        case CardPayload::Result::UnknownGame:
+        case CardPayload::Result::BadSize:
+        case CardPayload::Result::WrongGame:
+        case CardPayload::Result::NotPresent:
+        case CardPayload::Result::Implausible:        return StrKey::CardInvalid;
+        default:                                      return StrKey::CardNoData;
+    }
+}
+
+} // anonymous namespace
+
+
+// What a decoded card holds, in the pane beside a card list: the import popup
+// and the GTS deposit both use it. `actionKey` labels the button ("Import
+// {0}"); `plainKey` is the button when the card has not been read.
+void UI::drawCardDetailPane(const CardPayload::Parsed& parsed, bool pending, int px, int paneTop,
+                            int pw, int btnY, const char* actionKey, const char* plainKey) {
+    TTF_Font* fTag = uiFont(11, true);
+    auto tintedIcon = [&](SDL_Texture* ic, SDL_Rect dst, SDL_Color c) {
+        if (!ic) return;
+        SDL_SetTextureColorMod(ic, c.r, c.g, c.b);
+        SDL_RenderCopy(renderer_, ic, nullptr, &dst);
+        SDL_SetTextureColorMod(ic, 255, 255, 255);
+    };
+    const bool ok = !pending && parsed.result == CardPayload::Result::Ok;
+    auto button = [&](const std::string& label) {
+        fillRounded(px, btnY, pw, 52, 14, T().accent);
+        TTF_Font* fB = uiFont(17, true);
+        const std::string l = fitText(label, fB, pw - 80);
+        const int w = 24 + 10 + textWidth(l, fB);
+        const int bx = px + (pw - w) / 2, bcy = btnY + 26;
+        fillDisc(bx + 12, bcy, 12, T().keyCapText);
+        drawTextCentered("A", bx + 12, bcy, T().accent, uiFont(13, true));
+        drawText(l, bx + 34, bcy - TTF_FontHeight(fB) / 2, T().keyCapText, fB);
+    };
+
+    if (!ok) {
+        // Not read yet, or read and refused. A fast-path miss is not a
+        // verdict: A still scans the whole image, so it says that instead.
+        const int cx = px + pw / 2, cy = paneTop + (btnY - paneTop) / 2 - 30;
+        if (pending) {
+            drawTextCentered("...", cx, cy, T().textDim, uiFont(24, true));
+        } else {
+            const bool miss = parsed.result == CardPayload::Result::NotACard;
+            fillDisc(cx, cy - 20, 30, T().buttonBg);
+            tintedIcon(uiIcon(miss ? "card" : "warn"), {cx - 13, cy - 33, 26, 26},
+                       miss ? T().textDim : T().genderFemale);
+            TTF_Font* fM = uiFont(16, true);
+            const auto lines = wrapText(i18n::get(miss ? StrKey::CardPressAToRead : cardResultKey(parsed.result)),
+                                        fM, pw - 40, 3);
+            int ly = cy + 30;
+            for (const auto& l : lines) { drawTextCentered(l, cx, ly, T().text, fM); ly += 22; }
+            if (parsed.result == CardPayload::Result::WrongGame && parsed.gameKnown)
+                drawTextCentered(gameInfo(parsed.game).bankGroupName, cx, ly + 6, T().red, uiFont(15, true));
+            button(i18n::get(plainKey));
+        }
+    } else {
+        const Pokemon& pkm = parsed.pkm;
+        const bool egg = pkm.isEgg();
+        const uint16_t species = egg ? 0 : pkm.species();
+        int py = paneTop;
+
+        // Portrait, name, level and dex number, perfect IVs.
+        fillRounded(px, py, 92, 92, 18, T().slotFull);
+        drawSpriteFit(spriteFor(pkm.species(), pkm.form(), pkm.isShiny(), egg), px + 46, py + 46, 80);
+        if (pkm.isShiny()) tintedIcon(iconShiny_, {px - 8, py - 8, 18, 18}, T().accent);
+        if (pkm.isAlpha()) tintedIcon(iconAlpha_, {px + 92 - 10, py - 8, 18, 18}, T().accent);
+        if (egg)           drawSpriteFit(getSprite(0), px + 92 - 1, py + 92 - 1, 24);
+
+        const int ivs[6] = {pkm.ivHp(), pkm.ivAtk(), pkm.ivDef(), pkm.ivSpA(), pkm.ivSpD(), pkm.ivSpe()};
+        int perfect = 0;
+        for (int v : ivs) if (v == 31) perfect++;
+        TTF_Font* fP = uiFont(12, true);
+        const std::string badge = i18n::fmt(StrKey::InfoPerfectIvs, std::to_string(perfect));
+        const int bw = measureTextTracked(badge, fP, 1) + 20;
+        fillRounded(px + pw - bw, py + 34, bw, 24, 12, T().badgeBg);
+        drawTextTracked(badge, px + pw - bw + 10, py + 46 - TTF_FontHeight(fP) / 2, T().accent, fP, 1);
+
+        const int tx = px + 108, tw = pw - 108 - bw - 12;
+        TTF_Font* fBig = uiFont(28, true);
+        std::string gender;
+        SDL_Color gc = T().text;
+        if (!egg && pkm.gender() == 0) { gender = "\xe2\x99\x82"; gc = T().genderMale; }
+        if (!egg && pkm.gender() == 1) { gender = "\xe2\x99\x80"; gc = T().genderFemale; }
+        std::string name = SpeciesName::get(species);
+        if (egg) name = SpeciesName::get(pkm.species()) + " - " + i18n::get(StrKey::Egg);
+        const std::string nm = fitText(name, fBig, tw - (gender.empty() ? 0 : textWidth(gender, fBig) + 8));
+        drawText(nm, tx, py + 14, pkm.isShiny() ? T().accent : T().text, fBig);
+        if (!gender.empty()) drawText(gender, tx + textWidth(nm, fBig) + 8, py + 14, gc, fBig);
+        char dex[16];
+        std::snprintf(dex, sizeof(dex), "#%04u", static_cast<unsigned>(pkm.species()));
+        TTF_Font* fL = uiFont(15, true);
+        const std::string lv = i18n::get(StrKey::LvPrefix) + std::to_string(pkm.level());
+        drawText(lv, tx, py + 56, T().textDim, fL);
+        drawText(dex, tx + textWidth(lv, fL) + 14, py + 56, T().textDim, fL);
+        py += 92 + 22;
+
+        // Nature, ability, held item.
+        {
+            const int colW = pw / 3;
+            TTF_Font* fV = uiFont(17, true);
+            const uint16_t item = pkm.heldItem();
+            const struct { const char* key; std::string value; bool dim; } cols[3] = {
+                {StrKey::NaturePrefix,   NatureName::get(pkm.nature()),   false},
+                {StrKey::AbilityPrefix,  AbilityName::get(pkm.ability()), false},
+                {StrKey::HeldItemPrefix, item ? ItemName::get(item) : i18n::get(StrKey::NoneItem), item == 0},
+            };
+            for (int c = 0; c < 3; c++) {
+                const int cx = px + c * colW;
+                drawTextTracked(toUpperUtf8(stripLabel(i18n::get(cols[c].key))), cx, py, T().textDim, fTag, 2);
+                drawText(fitText(cols[c].value, fV, colW - 12), cx, py + 18, cols[c].dim ? T().textMuted : T().text, fV);
+            }
+            py += 50;
+        }
+
+        // Moves, two by two, with their type.
+        {
+            TTF_Font* fM = uiFont(16);
+            TTF_Font* fType = uiFont(10, true);
+            const uint16_t moves[4] = {pkm.move1(), pkm.move2(), pkm.move3(), pkm.move4()};
+            const int mw = (pw - 8) / 2, mh = 40;
+            for (int i = 0; i < 4; i++) {
+                const int mx = px + (i % 2) * (mw + 8), my = py + (i / 2) * (mh + 8), mcy = my + mh / 2;
+                fillRounded(mx, my, mw, mh, 10, T().bg);
+                strokeRounded(mx, my, mw, mh, 10, 1, T().panelBorder);
+                const int nameX = mx + 14 + 16 + 10;
+                if (moves[i] == 0) {
+                    drawText("---", nameX, mcy - TTF_FontHeight(fM) / 2, T().textMuted, fM);
+                    continue;
+                }
+                const uint8_t type = getMoveType(moves[i], pkm.gameType_);
+                int typeW = 0;
+                if (type < 18) {
+                    if (SDL_Texture* tex = getTypeSprite(type))
+                        blitDisc(renderer_, tex, mx + 14 + 8, mcy, 8, T().bg);
+                    const char* label = TypeName::get(type);
+                    typeW = measureTextTracked(label, fType, 1);
+                    drawTextTracked(label, mx + mw - 12 - typeW, mcy - TTF_FontHeight(fType) / 2, T().textDim, fType, 1);
+                    typeW += 10;
+                }
+                drawText(fitText(MoveName::get(moves[i]), fM, mx + mw - 12 - typeW - nameX),
+                         nameX, mcy - TTF_FontHeight(fM) / 2, T().text, fM);
+            }
+            py += 2 * mh + 8 + 20;
+        }
+
+        // IVs as bars, gold on a 31.
+        {
+            drawTextTracked(toUpperUtf8(i18n::get(StrKey::IVs)), px, py, T().textDim, fTag, 2);
+            py += 22;
+            const char* keys[6] = {StrKey::StatHP, StrKey::StatAtk, StrKey::StatDef,
+                                   StrKey::StatSpA, StrKey::StatSpD, StrKey::StatSpe};
+            const int gap = 10, cw = (pw - 5 * gap) / 6;
+            TTF_Font* fS = uiFont(11, true);
+            TTF_Font* fN = uiFont(13, true);
+            for (int i = 0; i < 6; i++) {
+                const int cx = px + i * (cw + gap);
+                const std::string v = std::to_string(ivs[i]);
+                const int vw = textWidth(v, fN);
+                drawText(fitText(toUpperUtf8(i18n::get(keys[i])), fS, cw - vw - 6), cx, py + 1, T().textDim, fS);
+                drawText(v, cx + cw - vw, py - 1, ivs[i] == 0 ? T().textMuted : T().text, fN);
+                fillRounded(cx, py + 19, cw, 6, 3, T().bg);
+                const int fw = cw * std::min(ivs[i], 31) / 31;
+                if (fw > 0) fillRounded(cx, py + 19, std::max(fw, 6), 6, 3, ivs[i] == 31 ? T().accent : T().accentBank);
+            }
+            py += 44;
+        }
+
+        // Trainer.
+        {
+            TTF_Font* fO = uiFont(15, true);
+            TTF_Font* fD = uiFont(14);
+            const std::string ot = stripLabel(i18n::get(StrKey::OTPrefix));
+            drawTextTracked(toUpperUtf8(ot), px, py + 3, T().textDim, fTag, 2);
+            int ox = px + measureTextTracked(toUpperUtf8(ot), fTag, 2) + 12;
+            const std::string otName = pkm.otName();
+            drawText(otName, ox, py, T().text, fO);
+            ox += textWidth(otName, fO) + 12;
+            const std::string tid = std::to_string(pkm.displayTid());
+            drawText(tid, ox, py + 1, T().textDim, fD);
+            ox += textWidth(tid, fD);
+            const char* origin = VersionName::get(pkm.originVersion());
+            if (origin[0] != '\0')
+                drawText(fitText(std::string("  \xc2\xb7  ") + origin, fD, px + pw - ox), ox, py + 1, T().textDim, fD);
+        }
+
+        button(i18n::fmt(actionKey, name));
+    }
+}

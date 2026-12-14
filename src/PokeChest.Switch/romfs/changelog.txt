@@ -1,0 +1,11 @@
+## Version 0.1.0 (2026-12-14)
+### Primeira versão do PokeChest para Switch
+
+Feito sobre o pkHouse 2.3.5, de Insektaure.
+
+- Nome, ícone e pastas próprios: sdmc:/switch/PokeChest/ e sdmc:/config/PokeChest/
+- Sem atualização automática
+- Sem a GTS online (o envio de Pokémon para o PC vai ficar no lugar dela)
+- Bancos, cards e backups no mesmo formato do pkHouse
+
+O histórico anterior está nas releases do pkHouse: github.com/Insektaure/pkHouse

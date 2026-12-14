@@ -11,3 +11,17 @@ src/PokeChest.Desktop/wwwroot/
 main
 SaveData.bin
 savedata.bin
+Example-Source/
+# Switch: artes e textos da Nintendo ficam fora do Git (vêm do scripts/artes.ps1 e do tools/PokeChest.DexPack)
+src/PokeChest.Switch/romfs/balls/
+src/PokeChest.Switch/romfs/ribbons/
+src/PokeChest.Switch/romfs/sprites/
+src/PokeChest.Switch/romfs/sprites_shiny/
+src/PokeChest.Switch/romfs/types/
+src/PokeChest.Switch/romfs/data/*.txt
+src/PokeChest.Switch/build/
+src/PokeChest.Switch/*.nro
+src/PokeChest.Switch/*.nacp
+src/PokeChest.Switch/*.elf
+src/PokeChest.Switch/romfs/dex/
+src/PokeChest.Switch/romfs/gardens/

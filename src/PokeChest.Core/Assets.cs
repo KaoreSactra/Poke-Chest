@@ -86,7 +86,7 @@ public sealed partial class Assets(string folder, string webRoot) : IDisposable
 
     private sealed record Wanted(string File, string Url);
 
-    private sealed record Variant(string Species, string Tag, string Id, int Height, int Weight);
+    internal sealed record Variant(string Species, string Tag, string Id, int Height, int Weight);
 
     private async Task Download(CancellationToken cancel)
     {
@@ -146,7 +146,7 @@ public sealed partial class Assets(string folder, string webRoot) : IDisposable
     }
 
     /// <summary>Formas regionais e mega, com o mesmo sufixo que a Pokédex usa.</summary>
-    private static async Task<List<Variant>> Variants(HttpClient http, List<Dictionary<string, string>> pokemon, CancellationToken cancel)
+    internal static async Task<List<Variant>> Variants(HttpClient http, List<Dictionary<string, string>> pokemon, CancellationToken cancel)
     {
         var species = (await Table(http, "pokemon_species", cancel)).ToDictionary(row => row["id"], row => row["identifier"]);
         var variants = new List<Variant>();

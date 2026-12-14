@@ -1,0 +1,1662 @@
+#include "ui.h"
+#include "ui_util.h"
+#include "i18n.h"
+#include "species_converter.h"
+#include "move_types.h"
+#include "met_info.h"
+#include "update.h"
+#include <algorithm>
+#include <cstdio>
+
+// --- Sprites ---
+
+static uint32_t spriteKey(uint16_t id, uint8_t form) {
+    return uint32_t(id) | (uint32_t(form) << 16);
+}
+
+static SDL_Texture* loadSprite(const char* dir, uint16_t nationalId, uint8_t form,
+                               SDL_Renderer* renderer) {
+    char filename[64];
+    // Try form-specific sprite first (e.g. 019-1.png)
+    if (form != 0) {
+        std::snprintf(filename, sizeof(filename), "%03d-%d.png", nationalId, form);
+        std::string path;
+        path = std::string("romfs:/") + dir + "/" + filename;
+        SDL_Surface* surf = IMG_Load(path.c_str());
+        if (surf) {
+            SDL_Texture* tex = SDL_CreateTextureFromSurface(renderer, surf);
+            SDL_FreeSurface(surf);
+            return tex;
+        }
+    }
+
+    // Fall back to base sprite (e.g. 019.png)
+    std::snprintf(filename, sizeof(filename), "%03d.png", nationalId);
+    std::string path;
+    path = std::string("romfs:/") + dir + "/" + filename;
+    SDL_Surface* surf = IMG_Load(path.c_str());
+    if (!surf) return nullptr;
+    SDL_Texture* tex = SDL_CreateTextureFromSurface(renderer, surf);
+    SDL_FreeSurface(surf);
+    return tex;
+}
+
+SDL_Texture* UI::getSprite(uint16_t nationalId, uint8_t form) {
+    uint32_t key = spriteKey(nationalId, form);
+    auto it = spriteCache_.find(key);
+    if (it != spriteCache_.end())
+        return it->second;
+
+    SDL_Texture* tex = loadSprite("sprites", nationalId, form, renderer_);
+    spriteCache_[key] = tex;
+    return tex;
+}
+
+SDL_Texture* UI::getShinySprite(uint16_t nationalId, uint8_t form) {
+    uint32_t key = spriteKey(nationalId, form);
+    auto it = shinySpriteCache_.find(key);
+    if (it != shinySpriteCache_.end())
+        return it->second;
+
+    SDL_Texture* tex = loadSprite("sprites_shiny", nationalId, form, renderer_);
+    shinySpriteCache_[key] = tex;
+    return tex;
+}
+
+void UI::freeSprites() {
+    for (auto& [id, tex] : spriteCache_) {
+        if (tex)
+            SDL_DestroyTexture(tex);
+    }
+    spriteCache_.clear();
+    for (auto& [id, tex] : shinySpriteCache_) {
+        if (tex)
+            SDL_DestroyTexture(tex);
+    }
+    shinySpriteCache_.clear();
+    for (auto& [name, tex] : ribbonSpriteCache_) {
+        if (tex)
+            SDL_DestroyTexture(tex);
+    }
+    ribbonSpriteCache_.clear();
+    for (auto& [id, tex] : ballSpriteCache_) {
+        if (tex)
+            SDL_DestroyTexture(tex);
+    }
+    ballSpriteCache_.clear();
+    for (auto& [id, tex] : typeSpriteCache_) {
+        if (tex)
+            SDL_DestroyTexture(tex);
+    }
+    typeSpriteCache_.clear();
+    if (iconShiny_)      { SDL_DestroyTexture(iconShiny_);      iconShiny_ = nullptr; }
+    if (iconAlpha_)      { SDL_DestroyTexture(iconAlpha_);      iconAlpha_ = nullptr; }
+    if (iconShinyAlpha_) { SDL_DestroyTexture(iconShinyAlpha_); iconShinyAlpha_ = nullptr; }
+    if (iconDynamax_)    { SDL_DestroyTexture(iconDynamax_);    iconDynamax_ = nullptr; }
+    if (iconHouse_)      { SDL_DestroyTexture(iconHouse_);      iconHouse_ = nullptr; }
+    if (glowTex_)        { SDL_DestroyTexture(glowTex_);        glowTex_ = nullptr; }
+    if (iconPortalColor_) { SDL_DestroyTexture(iconPortalColor_); iconPortalColor_ = nullptr; }
+    if (iconGlobe_)      { SDL_DestroyTexture(iconGlobe_);      iconGlobe_ = nullptr; }
+    if (iconBank_)       { SDL_DestroyTexture(iconBank_);       iconBank_ = nullptr; }
+    if (iconCheck_)      { SDL_DestroyTexture(iconCheck_);      iconCheck_ = nullptr; }
+    for (auto& [name, tex] : uiIcons_)
+        if (tex) SDL_DestroyTexture(tex);
+    uiIcons_.clear();
+    if (iconTrash_)      { SDL_DestroyTexture(iconTrash_);      iconTrash_ = nullptr; }
+    if (iconWarn_)       { SDL_DestroyTexture(iconWarn_);       iconWarn_ = nullptr; }
+}
+
+SDL_Texture* UI::getRibbonSprite(const std::string& filename) {
+    auto it = ribbonSpriteCache_.find(filename);
+    if (it != ribbonSpriteCache_.end())
+        return it->second;
+
+    std::string path;
+    path = "romfs:/ribbons/" + filename + ".png";
+    SDL_Texture* tex = IMG_LoadTexture(renderer_, path.c_str());
+    ribbonSpriteCache_[filename] = tex; // cache even if null
+    return tex;
+}
+
+SDL_Texture* UI::getBallSprite(uint8_t ballId) {
+    auto it = ballSpriteCache_.find(ballId);
+    if (it != ballSpriteCache_.end())
+        return it->second;
+
+    std::string path;
+    path = "romfs:/balls/_ball" + std::to_string(ballId) + ".png";
+    SDL_Texture* tex = IMG_LoadTexture(renderer_, path.c_str());
+    ballSpriteCache_[ballId] = tex;
+    return tex;
+}
+
+SDL_Texture* UI::getTypeSprite(uint8_t typeId) {
+    auto it = typeSpriteCache_.find(typeId);
+    if (it != typeSpriteCache_.end())
+        return it->second;
+
+    char filename[32];
+    std::snprintf(filename, sizeof(filename), "type_icon_s_%02d.png", typeId);
+    std::string path;
+    path = std::string("romfs:/types/") + filename;
+    SDL_Texture* tex = IMG_LoadTexture(renderer_, path.c_str());
+    typeSpriteCache_[typeId] = tex;
+    return tex;
+}
+
+// --- Rendering ---
+
+void UI::drawRect(int x, int y, int w, int h, SDL_Color color) {
+    SDL_SetRenderDrawColor(renderer_, color.r, color.g, color.b, color.a);
+    SDL_Rect r = {x, y, w, h};
+    SDL_RenderFillRect(renderer_, &r);
+}
+
+void UI::drawRectOutline(int x, int y, int w, int h, SDL_Color color, int thickness) {
+    SDL_SetRenderDrawColor(renderer_, color.r, color.g, color.b, color.a);
+    for (int t = 0; t < thickness; t++) {
+        SDL_Rect r = {x + t, y + t, w - 2*t, h - 2*t};
+        SDL_RenderDrawRect(renderer_, &r);
+    }
+}
+
+static uint32_t packColor(SDL_Color c) {
+    return (uint32_t(c.r) << 24) | (uint32_t(c.g) << 16) | (uint32_t(c.b) << 8) | c.a;
+}
+
+const UI::TextCacheEntry& UI::getTextEntry(const std::string& text, TTF_Font* f, SDL_Color color) {
+    TextCacheKey key{text, f, packColor(color)};
+    auto it = textCache_.find(key);
+    if (it != textCache_.end())
+        return it->second;
+
+    // Cap cache size to limit GPU memory on Switch
+    if (textCache_.size() >= 512)
+        clearTextCache();
+
+    SDL_Surface* surf = TTF_RenderUTF8_Blended(fontFor(text, f), text.c_str(), color);
+    TextCacheEntry entry{};
+    if (surf) {
+        entry.tex = SDL_CreateTextureFromSurface(renderer_, surf);
+        entry.w = surf->w;
+        entry.h = surf->h;
+        SDL_FreeSurface(surf);
+    }
+    return textCache_.emplace(std::move(key), entry).first->second;
+}
+
+void UI::clearTextCache() {
+    for (auto& [k, e] : textCache_) {
+        if (e.tex)
+            SDL_DestroyTexture(e.tex);
+    }
+    textCache_.clear();
+}
+
+void UI::drawText(const std::string& text, int x, int y, SDL_Color color, TTF_Font* f) {
+    if (!f || text.empty()) return;
+    const auto& entry = getTextEntry(text, f, color);
+    if (!entry.tex) return;
+    SDL_Rect dst = {x, y, entry.w, entry.h};
+    SDL_RenderCopy(renderer_, entry.tex, nullptr, &dst);
+}
+
+void UI::drawTextCentered(const std::string& text, int cx, int cy, SDL_Color color, TTF_Font* f) {
+    if (!f || text.empty()) return;
+    const auto& entry = getTextEntry(text, f, color);
+    if (!entry.tex) return;
+    SDL_Rect dst = {cx - entry.w/2, cy - entry.h/2, entry.w, entry.h};
+    SDL_RenderCopy(renderer_, entry.tex, nullptr, &dst);
+}
+
+
+// --- Box view (UI 2.0) ------------------------------------------------------------
+//
+// Laid out after external/UI_2.0 "Box view (Save <-> Bank)". Everything below
+// the top bar is either one of the two box panels, the info strip for the
+// Pokemon under the cursor, or the footer.
+
+namespace {
+
+std::string utf16ToUtf8(const std::u16string& s) {
+    std::string out;
+    for (char16_t c : s) {
+        if (c < 0x80) {
+            out += static_cast<char>(c);
+        } else if (c < 0x800) {
+            out += static_cast<char>(0xC0 | (c >> 6));
+            out += static_cast<char>(0x80 | (c & 0x3F));
+        } else {
+            out += static_cast<char>(0xE0 | (c >> 12));
+            out += static_cast<char>(0x80 | ((c >> 6) & 0x3F));
+            out += static_cast<char>(0x80 | (c & 0x3F));
+        }
+    }
+    return out;
+}
+
+// Labels like "Dual Bank | " were written to sit before the game name in the
+// old status bar; the top bar has its own separators.
+std::string trimLabel(std::string s) {
+    while (!s.empty() && (s.back() == ' ' || s.back() == '|'))
+        s.pop_back();
+    return s;
+}
+
+// Draws `text` so its baseline sits on `baseline`, which is what lines up runs
+// of different sizes on one row.
+int baselineTop(TTF_Font* f, int baseline) {
+    return baseline - TTF_FontAscent(f);
+}
+
+} // anonymous namespace
+
+std::string UI::nameWithEgg(const Pokemon& pkm) {
+    if (!pkm.isEgg()) return pkm.displayName();
+    return SpeciesName::get(pkm.species()) + " - " + SpeciesName::get(0);
+}
+
+SDL_Rect UI::slotRect(Panel panelId, int col, int row) const {
+    return slotRectAt((panelId == Panel::Game) ? PANEL_X_L : PANEL_X_R, col, row);
+}
+
+SDL_Rect UI::slotRectAt(int panelX, int col, int row) const {
+    const int cols = gridCols();
+    const int gridW = cols * CELL_W + (cols - 1) * CELL_GAP;
+    const int x0 = panelX + (PANEL_W - gridW) / 2;
+    return {x0 + col * (CELL_W + CELL_GAP), GRID_Y + row * (CELL_H + CELL_GAP),
+            CELL_W, CELL_H};
+}
+
+SDL_Texture* UI::spriteFor(uint16_t species, uint8_t form, bool shiny, bool egg) {
+    if (egg) return getSprite(0);
+    if (shiny)
+        if (SDL_Texture* t = getShinySprite(species, form)) return t;
+    return getSprite(species, form);
+}
+
+void UI::drawSpriteFit(SDL_Texture* tex, int cx, int cy, int size, Uint8 alpha) {
+    if (!tex) return;
+    int tw = 0, th = 0;
+    SDL_QueryTexture(tex, nullptr, nullptr, &tw, &th);
+    int dw = size, dh = size;
+    if (tw > 0 && th > 0) {
+        const float scale = std::min(static_cast<float>(size) / tw,
+                                     static_cast<float>(size) / th);
+        dw = static_cast<int>(tw * scale);
+        dh = static_cast<int>(th * scale);
+    }
+    SDL_Rect dst = {cx - dw / 2, cy - dh / 2, dw, dh};
+    if (alpha != 255) SDL_SetTextureAlphaMod(tex, alpha);
+    SDL_RenderCopy(renderer_, tex, nullptr, &dst);
+    if (alpha != 255) SDL_SetTextureAlphaMod(tex, 255);
+}
+
+const std::vector<UI::SlotDisplay>& UI::getSlotDisplays(Panel panel, int box) {
+    BoxDisplayKey key{panel, box};
+    auto it = slotDisplayCache_.find(key);
+    if (it != slotDisplayCache_.end())
+        return it->second;
+
+    // Cap cache size
+    // Big enough for every box of both panels, so the overview - which reads
+    // them all - does not evict the boxes the main view is showing.
+    if (slotDisplayCache_.size() >= 128)
+        slotDisplayCache_.clear();
+
+    int slots = maxSlots();
+    std::vector<SlotDisplay> displays(slots);
+    for (int s = 0; s < slots; s++) {
+        Pokemon pkm = getPokemonAt(box, s, panel);
+        auto& sd = displays[s];
+        if (pkm.isEmpty()) {
+            sd.empty = true;
+            continue;
+        }
+        sd.empty   = false;
+        sd.egg     = pkm.isEgg();
+        sd.shiny   = pkm.isShiny();
+        sd.alpha   = pkm.isAlpha();
+        sd.gender  = pkm.gender();
+        sd.species = pkm.species();
+        sd.form    = pkm.form();
+        sd.level   = pkm.level();
+        sd.name    = pkm.displayName();
+        if (sd.name.length() > 10)
+            sd.name = sd.name.substr(0, 9) + ".";
+    }
+    return slotDisplayCache_.emplace(key, std::move(displays)).first->second;
+}
+
+void UI::invalidateSlotDisplay(Panel panel, int box) {
+    slotDisplayCache_.erase(BoxDisplayKey{panel, box});
+}
+
+void UI::drawSlot(int x, int y, const SlotDisplay& sd, bool isCursor, int selectOrder,
+                  int highlightState, bool isParty) {
+    // Cursor: a ring outside the cell with a gap, so it never covers the
+    // markers drawn on the cell's own rim.
+    if (isCursor)
+        strokeRounded(x - 6, y - 6, CELL_W + 12, CELL_H + 12, CELL_RADIUS + 5, 3, T().accent);
+
+    // PokeChest: células como as do PC, cheias e sem tracejado, com uma luz suave atrás do sprite.
+    if (sd.empty) {
+        fillRounded(x, y, CELL_W, CELL_H, CELL_RADIUS,
+                      isCursor ? T().cellCursor : T().slotEmpty);
+        strokeRounded(x, y, CELL_W, CELL_H, CELL_RADIUS, 1, T().cellEmptyBorder);
+    } else {
+        SDL_Color bg = sd.egg ? T().slotEgg : T().slotFull;
+        fillRounded(x, y, CELL_W, CELL_H, CELL_RADIUS, isCursor ? T().cellCursor : bg);
+        if (glowTex_) {
+            SDL_SetTextureColorMod(glowTex_, 255, 255, 255);
+            SDL_SetTextureAlphaMod(glowTex_, 26);
+            const SDL_Rect g = {x + CELL_W / 2 - CELL_H, y - CELL_H / 2 + 8, CELL_H * 2, CELL_H * 2};
+            SDL_RenderCopy(renderer_, glowTex_, nullptr, &g);
+        }
+        strokeRounded(x, y, CELL_W, CELL_H, CELL_RADIUS, 1, T().cellBorder);
+    }
+
+    // Rim markers, weakest first so the strongest one shows: LGPE party
+    // member, search match, then multi-select.
+    const SDL_Color selColor = positionPreserve_ ? T().selectedPos : T().selected;
+    if (isParty)
+        strokeRounded(x, y, CELL_W, CELL_H, CELL_RADIUS, 2, T().partyMark);
+    if (highlightState == 1)
+        strokeRounded(x, y, CELL_W, CELL_H, CELL_RADIUS, 2, T().searchMatch);
+    if (selectOrder > 0)
+        strokeRounded(x, y, CELL_W, CELL_H, CELL_RADIUS, 2, selColor);
+
+    if (!sd.empty) {
+        // PokeChest: o sprite sobe um pouco e o nível vai embaixo ("Nv. 38"), como no PC.
+        drawSpriteFit(spriteFor(sd.species, sd.form, sd.shiny, sd.egg),
+                      x + CELL_W / 2, y + CELL_H / 2 - (sd.egg ? 0 : 6), SPRITE_SIZE);
+        if (!sd.egg && sd.level > 0) {
+            TTF_Font* fLv = uiFont(11, true);
+            drawTextCentered(i18n::get(StrKey::LvPrefix) + std::string(" ") + std::to_string(sd.level),
+                             x + CELL_W / 2, y + CELL_H - 10, T().text, fLv);
+        }
+
+        // Shiny top-left, alpha top-right. The shiny icon is white and takes
+        // the accent colour here.
+        constexpr int ICON = 13;
+        if (sd.shiny && iconShiny_) {
+            SDL_SetTextureColorMod(iconShiny_, T().accent.r, T().accent.g, T().accent.b);
+            SDL_Rect dst = {x + 7, y + 7, ICON, ICON};
+            SDL_RenderCopy(renderer_, iconShiny_, nullptr, &dst);
+            SDL_SetTextureColorMod(iconShiny_, 255, 255, 255);
+        }
+        if (sd.alpha && iconAlpha_) {
+            SDL_Rect dst = {x + CELL_W - 7 - ICON, y + 7, ICON, ICON};
+            SDL_RenderCopy(renderer_, iconAlpha_, nullptr, &dst);
+        }
+    }
+
+    // Selection order, bottom-right.
+    if (selectOrder > 0) {
+        const int cx = x + CELL_W - 13, cy = y + CELL_H - 13;
+        fillDisc(cx, cy, 10, selColor);
+        drawTextCentered(std::to_string(selectOrder), cx, cy, T().textOnBadge,
+                         uiFont(13, true));
+    }
+
+    // Search dim overlay (drawn last so it covers everything)
+    if (highlightState == -1)
+        fillRounded(x, y, CELL_W, CELL_H, CELL_RADIUS, T().searchDim);
+}
+
+void UI::drawBoxPanel(Panel panelId, bool isActive, int xOverride, int boxOverride,
+                      const std::string& tagOverride) {
+    const bool preview = (panelId == Panel::Preview);
+    const bool left = (panelId == Panel::Game);
+    const int px = xOverride >= 0 ? xOverride : (left ? PANEL_X_L : PANEL_X_R);
+    const int box = boxOverride >= 0 ? boxOverride
+                  : preview ? previewBox_ : (left ? gameBox_ : bankBox_);
+    const SDL_Color accent = left && !isDualBankMode() ? T().accentSave : T().accentBank;
+
+    // What this panel shows: the save, one of the two banks, or a preview.
+    std::string tag, title;
+    int boxCount = 1;
+    bool loaded = true;
+    if (preview) {
+        tag = i18n::get(StrKey::TagBank) + std::string(" \xc2\xb7 ") + previewBankName_;
+        if (previewBankPath_.empty()) {
+            title = "...";
+            loaded = false;
+        } else {
+            title = previewBank_.getBoxName(box);
+            boxCount = previewBank_.boxCount();
+        }
+    } else if (left && !isDualBankMode()) {
+        tag = i18n::get(StrKey::TagSave) + std::string(" \xc2\xb7 ") + gameDisplayNameOf(selectedGame_);
+        title = save_.getBoxName(box);
+        boxCount = save_.boxCount();
+    } else if (left && leftBankName_.empty()) {
+        tag = i18n::get(StrKey::TagBank);
+        title = i18n::get(StrKey::NoBankLoaded);
+        loaded = false;
+    } else {
+        const Bank& b = left ? bankLeft_ : bank_;
+        tag = i18n::get(StrKey::TagBank) + std::string(" \xc2\xb7 ")
+            + (left ? leftBankName_ : activeBankName_);
+        title = b.getBoxName(box);
+        boxCount = b.boxCount();
+    }
+    if (!tagOverride.empty()) tag = tagOverride;
+
+    // Panel
+    fillRounded(px, PANEL_Y, PANEL_W, PANEL_H, PANEL_RADIUS, T().panelBg);
+    strokeRounded(px, PANEL_Y, PANEL_W, PANEL_H, PANEL_RADIUS, 1, T().panelBorder);
+
+    // PokeChest: a grade fica num canteiro tingido com a cor do lado (azul no save, âmbar no banco), com uma
+    // luz em cima, como as boxes do PC.
+    {
+        const SDL_Rect first = slotRectAt(px, 0, 0);
+        const SDL_Rect last = slotRectAt(px, gridCols() - 1, 4);
+        const SDL_Rect bed = {first.x - 10, first.y - 10, last.x + last.w - first.x + 20, last.y + last.h - first.y + 20};
+        fillRounded(bed.x, bed.y, bed.w, bed.h, 18, SDL_Color{accent.r, accent.g, accent.b, 34});
+        if (glowTex_) {
+            SDL_RenderSetClipRect(renderer_, &bed);
+            SDL_SetTextureColorMod(glowTex_, accent.r, accent.g, accent.b);
+            SDL_SetTextureAlphaMod(glowTex_, 70);
+            const SDL_Rect g = {bed.x - bed.w / 4, bed.y - bed.h * 3 / 4, bed.w * 3 / 2, bed.h * 3 / 2};
+            SDL_RenderCopy(renderer_, glowTex_, nullptr, &g);
+            SDL_RenderSetClipRect(renderer_, nullptr);
+        }
+        strokeRounded(bed.x, bed.y, bed.w, bed.h, 18, 1, SDL_Color{accent.r, accent.g, accent.b, 90});
+    }
+
+    // L / R keys. They move the box of whichever panel the cursor is in, so
+    // only that panel's pair is lit.
+    constexpr int KEY_W = 56, KEY_H = 44, KEY_INSET = 17;
+    const SDL_Color keyText = isActive ? T().text : T().textMuted;
+    TTF_Font* keyFont = uiFont(16, true);
+    const int keyY = PANEL_Y + KEY_INSET;
+    const int keyCy = keyY + KEY_H / 2;
+    for (int side = 0; side < 2; side++) {
+        const int kx = side == 0 ? px + KEY_INSET : px + PANEL_W - KEY_INSET - KEY_W;
+        fillRounded(kx, keyY, KEY_W, KEY_H, KEY_H / 2, T().buttonBg);   // PokeChest: redondos
+        strokeRounded(kx, keyY, KEY_W, KEY_H, KEY_H / 2, 1, T().buttonBorder);
+        const int kcx = kx + KEY_W / 2;
+        if (side == 0) {
+            fillArrow(kcx - 8, keyCy, 8, ArrowDir::Left, keyText);
+            drawTextCentered("L", kcx + 5, keyCy, keyText, keyFont);
+        } else {
+            drawTextCentered("R", kcx - 5, keyCy, keyText, keyFont);
+            fillArrow(kcx + 8, keyCy, 8, ArrowDir::Right, keyText);
+        }
+    }
+
+    // Tag and title, centred between the keys.
+    const int cx = px + PANEL_W / 2;
+    const int maxW = PANEL_W - 2 * (KEY_INSET + KEY_W + 12);
+    {
+        TTF_Font* f = uiFont(12, true);
+        constexpr int TRACK = 2;
+        // fitText measures without tracking, so shrink its budget until the
+        // tracked result fits, always cutting from the full tag.
+        const std::string full = toUpperUtf8(tag);
+        std::string t = full;
+        for (int budget = textWidth(full, f); budget > 0 && measureTextTracked(t, f, TRACK) > maxW; ) {
+            budget -= 8;
+            t = fitText(full, f, budget);
+        }
+        const int w = measureTextTracked(t, f, TRACK);
+        drawTextTracked(t, cx - w / 2, PANEL_Y + 15, accent, f, TRACK);
+    }
+
+    const auto& displays = getSlotDisplays(panelId, box);
+    {
+        TTF_Font* fTitle = titleFont(18);   // PokeChest: Unbounded, como "Depósito 1" no PC
+        TTF_Font* fCount = uiFont(15);
+        std::string count;
+        if (loaded) {
+            int filled = 0;
+            for (const auto& sd : displays)
+                if (!sd.empty) filled++;
+            count = std::to_string(filled) + " / " + std::to_string((int)displays.size());
+        }
+        const int countW = count.empty() ? 0 : textWidth(count, fCount) + 8;
+        const std::string t = fitText(title, fTitle, maxW - countW);
+        const int titleW = textWidth(t, fTitle);
+        const int x0 = cx - (titleW + countW) / 2;
+        const int baseline = PANEL_Y + 56;
+        drawText(t, x0, baselineTop(fTitle, baseline), T().text, fTitle);
+        if (!count.empty())
+            drawText(count, x0 + titleW + 8, baselineTop(fCount, baseline), T().textMuted, fCount);
+    }
+
+    // Grid
+    const int cols = gridCols();
+    for (int row = 0; row < 5; row++) {
+        for (int col = 0; col < cols; col++) {
+            const int slot = row * cols + col;
+            if (slot >= (int)displays.size()) continue;
+            const auto& sd = displays[slot];
+            const SDL_Rect r = slotRectAt(px, col, row);
+
+            // The cursor lives in the box view; elsewhere (the bank picker) an
+            // active panel only lights its L/R keys.
+            bool isCursor = isActive && screen_ == AppScreen::MainView
+                            && cursor_.col == col && cursor_.row == row;
+            int selOrder = 0;
+            if (!selectedSlots_.empty()
+                && panelId == selectedPanel_ && box == selectedBox_) {
+                for (int i = 0; i < (int)selectedSlots_.size(); i++) {
+                    if (selectedSlots_[i] == slot) {
+                        selOrder = i + 1;
+                        break;
+                    }
+                }
+            }
+            int hlState = 0;
+            if (searchHighlightActive_ && !sd.empty && !preview)
+                hlState = isSearchMatch(panelId, box, slot) ? 1 : -1;
+            bool partySlot = left && !isDualBankMode() && save_.isLGPEPartySlot(box, slot);
+            drawSlot(r.x, r.y, sd, isCursor, selOrder, hlState, partySlot);
+        }
+    }
+
+    // Page dots, one per box, the current one drawn as a pill.
+    if (loaded && boxCount > 1) {
+        constexpr int DOT = 5, PILL = 14, GAP = 5;
+        const int total = boxCount * (DOT + GAP) - GAP + (PILL - DOT);
+        if (total <= PANEL_W - 40) {
+            int x = cx - total / 2;
+            for (int i = 0; i < boxCount; i++) {
+                const bool cur = (i == box);
+                const int w = cur ? PILL : DOT;
+                fillRounded(x, DOTS_Y, w, DOT, DOT / 2, cur ? accent : T().dot);
+                x += w + GAP;
+            }
+        } else {
+            // More boxes than dots fit: say where we are instead.
+            drawTextCentered(std::to_string(box + 1) + " / " + std::to_string(boxCount),
+                             cx, DOTS_Y + 2, T().textMuted, uiFont(13));
+        }
+    }
+}
+
+// PokeChest: a marca do PC, o portal colorido e o nome em Unbounded; com `tagline`, o "seu baú vivo" ao lado.
+int UI::drawLogo(int x, int cy, bool tagline) {
+    if (iconPortalColor_) {
+        SDL_Rect dst = {x, cy - 17, 34, 34};
+        SDL_RenderCopy(renderer_, iconPortalColor_, nullptr, &dst);
+        x += 34 + 12;
+    }
+    TTF_Font* fLogo = titleFont(19);
+    drawText(APP_NAME, x, baselineTop(fLogo, cy + 7), T().text, fLogo);
+    x += textWidth(APP_NAME, fLogo);
+    if (tagline) {
+        TTF_Font* fTag = uiFont(14);
+        x += 12;
+        const std::string t = i18n::get(StrKey::AboutTagline);
+        drawText(t, x, baselineTop(fTag, cy + 7), T().textDim, fTag);
+        x += textWidth(t, fTag);
+    }
+    return x;
+}
+
+void UI::drawTopBar() {
+    // PokeChest: sem a faixa dourada do pkHouse no topo
+    const int cy = 40;   // as the game selector's top bar
+
+    int x = drawLogo(32, cy) + 16;
+    const int baseline = cy + 8;
+
+    drawRect(x, cy - 14, 1, 28, T().divider);
+    x += 17;
+
+    // Game, then whose save it is (or which bank mode we are in).
+    TTF_Font* fGame = uiFont(18, true);
+    const std::string game = gameDisplayNameOf(selectedGame_);
+    drawText(game, x, baselineTop(fGame, baseline), T().text, fGame);
+    x += textWidth(game, fGame) + 10;
+
+    std::string who;
+    if (allBanksMode_) {
+        who = trimLabel(i18n::get(StrKey::LabelAllBanks));
+    } else if (isDualBankMode()) {
+        who = trimLabel(i18n::get(StrKey::LabelDualBank));
+    } else {
+        TrainerInfo ti = save_.getTrainerInfo();
+        if (ti.valid) {
+            const uint32_t tid = isFRLG(selectedGame_) ? (ti.id32 & 0xFFFF) : (ti.id32 % 1000000);
+            who = utf16ToUtf8(ti.otName) + " \xc2\xb7 " + std::to_string(tid);
+        } else if (selectedProfile_ >= 0 && selectedProfile_ < account_.profileCount()) {
+            who = account_.profiles()[selectedProfile_].nickname;
+        }
+    }
+    TTF_Font* fWho = uiFont(15);
+
+    // Right: the profile, as on the game selector, when a save is open (banks
+    // alone belong to no profile), then the save state beside it. Placed
+    // before the trainer, which gets what is left between them.
+    const int right = isDualBankMode() ? SCREEN_W - 32 : drawProfileChip(SCREEN_W - 32, cy);
+    const std::string status = unsavedChanges_ ? i18n::get(StrKey::StatusUnsaved)
+                             : isDualBankMode() ? i18n::get(StrKey::StatusBanksClean)
+                             : i18n::get(StrKey::StatusSaveClean);
+    const int sw = textWidth(status, fWho);
+    const int sx = (right < SCREEN_W - 32 ? right - 6 : SCREEN_W - 32) - sw;
+    drawText(status, sx, baselineTop(fWho, baseline), T().text, fWho);
+    fillDisc(sx - 14, cy, 4, unsavedChanges_ ? T().statusWarn : T().statusOk);
+
+    // The trainer, cut short rather than run under the status dot.
+    const int whoRoom = (sx - 14 - 4) - 16 - x;
+    if (!who.empty() && whoRoom > 24)
+        drawText(fitText(who, fWho, whoRoom), x, baselineTop(fWho, baseline), T().textDim, fWho);
+}
+
+void UI::drawInfoStrip() {
+    // While holding, the strip describes what is in hand - the slot under the
+    // cursor is where it is about to go, not what you are looking at.
+    Pokemon pkm;
+    if (holding_)
+        pkm = heldMulti_.empty() ? heldPkm_ : heldMulti_[0];
+    else
+        pkm = getPokemonAt(cursor_.box, cursor_.slot(gridCols()), cursor_.panel);
+
+    // PokeChest: a faixa é um card tingido com os tipos do Pokémon, como os cards do PC.
+    {
+        uint8_t t1, t2;
+        if (typesOf(pkm, t1, t2)) {
+            drawTintedCard(INFO_X, INFO_Y, INFO_W, INFO_H, 18, typeColor(t1), typeColor(t2));
+        } else {
+            fillRounded(INFO_X, INFO_Y, INFO_W, INFO_H, 18, T().panelBg);
+            strokeRounded(INFO_X, INFO_Y, INFO_W, INFO_H, 18, 1, T().panelBorder);
+        }
+    }
+
+    const int midY = INFO_Y + INFO_H / 2;
+    if (pkm.isEmpty()) {
+        TTF_Font* f = uiFont(15);
+        drawText(i18n::get(StrKey::InfoEmptySlot), INFO_X + 24,
+                 midY - TTF_FontHeight(f) / 2, T().textMuted, f);
+        return;
+    }
+
+    // Portrait
+    constexpr int PORTRAIT = 56;
+    const int portX = INFO_X + 20, portY = midY - PORTRAIT / 2;
+    fillRounded(portX, portY, PORTRAIT, PORTRAIT, 14, SDL_Color{0, 0, 0, 70});
+    drawSpriteFit(spriteFor(pkm.species(), pkm.form(), pkm.isShiny(), pkm.isEgg()),
+                  portX + PORTRAIT / 2, portY + PORTRAIT / 2, 48);
+
+    // Identity: marks, name, gender, level; then nature, ability, ball.
+    const int idX = portX + PORTRAIT + 20;
+    const int idRight = 400;
+    {
+        TTF_Font* fName = uiFont(20, true);
+        TTF_Font* fLv   = uiFont(15);
+        const int baseline = INFO_Y + 38;
+        int x = idX;
+        constexpr int ICON = 16;
+        if (pkm.isShiny() && iconShiny_) {
+            SDL_SetTextureColorMod(iconShiny_, T().accent.r, T().accent.g, T().accent.b);
+            SDL_Rect dst = {x, baseline - ICON, ICON, ICON};
+            SDL_RenderCopy(renderer_, iconShiny_, nullptr, &dst);
+            SDL_SetTextureColorMod(iconShiny_, 255, 255, 255);
+            x += ICON + 6;
+        }
+        if (pkm.isAlpha() && iconAlpha_) {
+            SDL_Rect dst = {x, baseline - ICON, ICON, ICON};
+            SDL_RenderCopy(renderer_, iconAlpha_, nullptr, &dst);
+            x += ICON + 6;
+        }
+
+        std::string lv, gender;
+        SDL_Color gColor = T().text;
+        if (!pkm.isEgg()) {
+            lv = i18n::get(StrKey::LvPrefix) + std::to_string(pkm.level());
+            const uint8_t g = pkm.gender();
+            if (g == 0) { gender = "\xe2\x99\x82"; gColor = T().genderMale; }
+            if (g == 1) { gender = "\xe2\x99\x80"; gColor = T().genderFemale; }
+        }
+        const int tailW = (gender.empty() ? 0 : textWidth(gender, fName) + 8)
+                        + (lv.empty() ? 0 : textWidth(lv, fLv) + 8);
+        const std::string name = fitText(nameWithEgg(pkm), fName, idRight - 16 - x - tailW);
+        drawText(name, x, baselineTop(fName, baseline), T().text, fName);
+        x += textWidth(name, fName) + 8;
+        if (!gender.empty()) {
+            drawText(gender, x, baselineTop(fName, baseline), gColor, fName);
+            x += textWidth(gender, fName) + 8;
+        }
+        if (!lv.empty())
+            drawText(lv, x, baselineTop(fLv, baseline), T().textDim, fLv);
+
+        // Nature · Ability · [ball icon] Ball. The ball name is what gets
+        // cut when the line is too long; nature and ability always show.
+        TTF_Font* fSub = uiFont(14);
+        const int subTop = baselineTop(fSub, INFO_Y + 62);
+        const int subRight = idRight - 16;
+        std::string sub = NatureName::get(pkm.nature()) + " \xc2\xb7 " + AbilityName::get(pkm.ability());
+        const char* ball = BallName::get(pkm.ball());
+        if (ball[0] != '\0')
+            sub += " \xc2\xb7 ";
+        sub = fitText(sub, fSub, subRight - idX);
+        drawText(sub, idX, subTop, T().textDim, fSub);
+        int bx = idX + textWidth(sub, fSub);
+        if (ball[0] != '\0' && bx < subRight) {
+            constexpr int BALL = 16;
+            const int subCy = subTop + TTF_FontHeight(fSub) / 2;
+            if (SDL_Texture* ballTex = getBallSprite(pkm.ball())) {
+                SDL_Rect dst = {bx, subCy - BALL / 2, BALL, BALL};
+                SDL_RenderCopy(renderer_, ballTex, nullptr, &dst);
+                bx += BALL + 4;
+            }
+            if (bx < subRight)
+                drawText(fitText(ball, fSub, subRight - bx), bx, subTop, T().textDim, fSub);
+        }
+    }
+
+    drawRect(idRight, INFO_Y + 14, 1, INFO_H - 28, T().divider);
+
+    // Moves, 2 x 2, with the type icons the card export uses.
+    {
+        constexpr int PILL_W = 194, PILL_H = 26, ICON_R = 9;
+        const int x0 = idRight + 20, y0 = INFO_Y + 12;
+        TTF_Font* fMove = uiFont(14);
+        const uint16_t moves[4] = {pkm.move1(), pkm.move2(), pkm.move3(), pkm.move4()};
+        for (int i = 0; i < 4; i++) {
+            const int mx = x0 + (i % 2) * (PILL_W + 12);
+            const int my = y0 + (i / 2) * (PILL_H + 8);
+            const int mcy = my + PILL_H / 2;
+            fillRounded(mx, my, PILL_W, PILL_H, PILL_H / 2, SDL_Color{0, 0, 0, 70});
+            const int nameX = mx + 8 + ICON_R * 2 + 8;
+            const int nameY = mcy - TTF_FontHeight(fMove) / 2;
+            if (moves[i] == 0) {
+                drawText("---", nameX, nameY, T().textMuted, fMove);
+                continue;
+            }
+            const uint8_t type = getMoveType(moves[i], pkm.gameType_);
+            if (type < 18) {   // PokeChest: pílula na cor do tipo do golpe
+                const SDL_Color tc = typeColor(type);
+                fillRounded(mx, my, PILL_W, PILL_H, PILL_H / 2, SDL_Color{tc.r, tc.g, tc.b, 60});
+                strokeRounded(mx, my, PILL_W, PILL_H, PILL_H / 2, 1, SDL_Color{tc.r, tc.g, tc.b, 120});
+                if (SDL_Texture* typeTex = getTypeSprite(type))
+                    blitDisc(renderer_, typeTex, mx + 8 + ICON_R, mcy, ICON_R, T().buttonBg);
+            }
+            drawText(fitText(MoveName::get(moves[i]), fMove, mx + PILL_W - 8 - nameX),
+                     nameX, nameY, T().text, fMove);
+        }
+    }
+
+    const int statsX = idRight + 20 + 2 * 194 + 12 + 20;
+    drawRect(statsX, INFO_Y + 14, 1, INFO_H - 28, T().divider);
+
+    // Perfect IVs and EV total.
+    {
+        const int ivs[6] = {pkm.ivHp(), pkm.ivAtk(), pkm.ivDef(),
+                            pkm.ivSpA(), pkm.ivSpD(), pkm.ivSpe()};
+        int perfect = 0;
+        for (int v : ivs) if (v == 31) perfect++;
+        const int evs = pkm.evHp() + pkm.evAtk() + pkm.evDef()
+                      + pkm.evSpA() + pkm.evSpD() + pkm.evSpe();
+
+        TTF_Font* fBadge = uiFont(12, true);
+        const std::string badge = i18n::fmt(StrKey::InfoPerfectIvs, std::to_string(perfect));
+        const int bw = measureTextTracked(badge, fBadge, 1) + 20;
+        const int bx = statsX + 20, by = INFO_Y + 20;
+        fillRounded(bx, by, bw, 22, 11, T().badgeBg);
+        drawTextTracked(badge, bx + 10, by + 11 - TTF_FontHeight(fBadge) / 2,
+                        T().accent, fBadge, 1);
+
+        TTF_Font* fEv = uiFont(14);
+        drawText(i18n::fmt(StrKey::InfoEvTotal, std::to_string(evs)), bx,
+                 baselineTop(fEv, INFO_Y + 62), T().textDim, fEv);
+    }
+
+    // Trainer and origin, right-aligned.
+    {
+        const int right = INFO_X + INFO_W - 20;
+        const int maxW = right - (statsX + 150);
+        TTF_Font* fOt = uiFont(16, true);
+        const std::string ot = fitText(i18n::fmt(StrKey::InfoOt, pkm.otName(),
+                                                 std::to_string(pkm.displayTid())), fOt, maxW);
+        drawText(ot, right - textWidth(ot, fOt), baselineTop(fOt, INFO_Y + 36), T().text, fOt);
+
+        std::string origin = VersionName::get(pkm.originVersion());
+        const std::string& loc = LocationName::get(selectedGame_, pkm.metLocation());
+        if (!loc.empty())
+            origin += origin.empty() ? loc : " \xc2\xb7 " + loc;
+        TTF_Font* fOrig = uiFont(13);
+        origin = fitText(origin, fOrig, maxW);
+        drawText(origin, right - textWidth(origin, fOrig), baselineTop(fOrig, INFO_Y + 60),
+                 T().textDim, fOrig);
+    }
+}
+
+// --- Footer ----------------------------------------------------------------------
+
+int UI::drawFooterKey(int x, int cy, const char* button, bool measureOnly) {
+    constexpr int CAP = 24;   // circle diameter
+    constexpr int PILL_H = 20;
+    TTF_Font* f = uiFont(13, true);
+
+    // "ZL ZR" is two caps side by side.
+    const std::string all = button;
+    int w = 0;
+    size_t start = 0;
+    while (start <= all.size()) {
+        size_t sp = all.find(' ', start);
+        if (sp == std::string::npos) sp = all.size();
+        const std::string cap = all.substr(start, sp - start);
+        start = sp + 1;
+        if (cap.empty()) continue;
+        if (w) w += 6;
+
+        const int kx = x + w;
+        if (cap == HINT_DPAD) {
+            // A cross-shaped key with an arrow in each arm. Not a round cap
+            // with a cross in it: that is exactly what the + key looks like.
+            if (!measureOnly) {
+                constexpr int ARM = 9;          // width of each arm
+                const int kcx = kx + CAP / 2;
+                fillRounded(kcx - ARM / 2, cy - CAP / 2, ARM, CAP, 3, T().keyCap);
+                fillRounded(kx, cy - ARM / 2, CAP, ARM, 3, T().keyCap);
+                constexpr float OFS = 8.0f, SIZE = 4.0f;  // arrow centre from key centre
+                fillArrow(kcx + 0.5f, cy - OFS + 0.5f, SIZE, ArrowDir::Up,    T().keyCapText);
+                fillArrow(kcx + 0.5f, cy + OFS + 0.5f, SIZE, ArrowDir::Down,  T().keyCapText);
+                fillArrow(kcx - OFS + 0.5f, cy + 0.5f, SIZE, ArrowDir::Left,  T().keyCapText);
+                fillArrow(kcx + OFS + 0.5f, cy + 0.5f, SIZE, ArrowDir::Right, T().keyCapText);
+            }
+            w += CAP;
+        } else if (cap.size() == 1) {
+            if (!measureOnly) {
+                fillDisc(kx + CAP / 2, cy, CAP / 2, T().keyCap);
+                drawTextCentered(cap, kx + CAP / 2, cy, T().keyCapText, f);
+            }
+            w += CAP;
+        } else {
+            const int pw = textWidth(cap, f) + 12;
+            if (!measureOnly) {
+                fillRounded(kx, cy - PILL_H / 2, pw, PILL_H, 5, T().keyCap);
+                drawTextCentered(cap, kx + pw / 2, cy, T().keyCapText, f);
+            }
+            w += pw;
+        }
+    }
+    return w;
+}
+
+void UI::drawFooterBar(const ButtonHint* hints, int count, const std::string& message,
+                       int rightReserve) {
+    drawRect(0, FOOTER_Y, SCREEN_W, FOOTER_H, SDL_Color{T().bg.r, T().bg.g, T().bg.b, 200});   // PokeChest
+    drawRect(0, FOOTER_Y, SCREEN_W, 1, T().panelBorder);
+    const int cy = FOOTER_Y + FOOTER_H / 2;
+
+    // Version, right-aligned, unless the caller has its own use for that end
+    // of the bar. Measured first either way so the hints stop short of it.
+    int verW = rightReserve;
+    if (rightReserve < 0) {
+        TTF_Font* fVerName = uiFont(13, true);
+        TTF_Font* fVer     = uiFont(13);
+        const std::string ver = " v" APP_VERSION;
+        verW = measureTextTracked("POKECHEST", fVerName, 2) + textWidth(ver, fVer);
+        int vx = SCREEN_W - 32 - verW;
+        const int vy = cy - TTF_FontHeight(fVer) / 2;
+        vx += drawTextTracked("POKECHEST", vx, vy, T().textMuted, fVerName, 2);
+        drawText(ver, vx, vy, T().textMuted, fVer);
+    }
+
+    TTF_Font* fLabel = uiFont(15, true);
+    int x = 32;
+    const int limit = SCREEN_W - 32 - verW - 24;
+    if (!message.empty()) {
+        TTF_Font* fMsg = uiFont(15);
+        const std::string m = fitText(message, fMsg, limit - x);
+        drawText(m, x, cy - TTF_FontHeight(fMsg) / 2, T().statusText, fMsg);
+        x += textWidth(m, fMsg) + 24;
+    }
+
+    // Labels are translated, so what fits is measured, not assumed; hints that
+    // would run into the version are dropped from the end.
+    for (int i = 0; i < count; i++) {
+        const std::string label = i18n::get(hints[i].labelKey);
+        const int w = drawFooterKey(x, cy, hints[i].button, true) + 8 + textWidth(label, fLabel);
+        if (x + w > limit) break;
+        x += drawFooterKey(x, cy, hints[i].button, false) + 8;
+        drawText(label, x, cy - TTF_FontHeight(fLabel) / 2, T().text, fLabel);
+        x += textWidth(label, fLabel) + 22;
+    }
+}
+
+void UI::drawFrame() {
+    SDL_SetRenderDrawColor(renderer_, T().bg.r, T().bg.g, T().bg.b, 255);
+    SDL_RenderClear(renderer_);
+    drawAmbient();   // PokeChest
+
+    // Sync cursor box to the active panel
+    if (cursor_.panel == Panel::Game)
+        gameBox_ = cursor_.box;
+    else
+        bankBox_ = cursor_.box;
+
+    // The overview and the summary cover the whole screen, and no other popup
+    // can be opened on top of them, so the box view underneath would only be
+    // painted over.
+    if (showBoxView_) {
+        drawBoxViewOverlay();
+        return;
+    }
+    if (showDex_) {   // PokeChest: a Pokédex cobre a tela toda
+        drawDexScreen();
+        return;
+    }
+    if (showGarden_) {   // PokeChest: o jardim também
+        drawGardenScreen();
+        return;
+    }
+    if (showDetail_) {
+        Pokemon pkm = getPokemonAt(cursor_.box, cursor_.slot(gridCols()), cursor_.panel);
+        if (!pkm.isEmpty()) {
+            // Same keys as the old popup's footer.
+            const ButtonHint hints[] = {
+                {"L/R", StrKey::HintPrevNext},
+                {"A",   StrKey::HintRelease},
+                {"X",   StrKey::HintExportPk},
+                {"Y",   StrKey::HintExportCard},
+                {"B",   StrKey::HintClose},
+                {"-",   StrKey::HintAbout},
+            };
+            drawDetailPopup(pkm, hints, 6, detailWhere());
+            return;
+        }
+        showDetail_ = false;
+    }
+
+    drawTopBar();
+    drawBoxPanel(Panel::Game, cursor_.panel == Panel::Game);
+    drawBoxPanel(Panel::Bank, cursor_.panel == Panel::Bank);
+    drawInfoStrip();
+
+    // Footer.
+    //
+    // Not a fixed row: what it says depends on what is in hand. Holding
+    // something, mid drag-select or with matches highlighted, the useful
+    // buttons are different ones and a line of text leads them.
+    {
+        std::string message;
+        ButtonHint hints[8];
+        int n = 0;
+
+        // Same keys and labels as before the 2.0 redesign, so nobody has to
+        // relearn the controls; only the way they are drawn changed. The one
+        // addition is + Menu, which the old line never said.
+        if (searchHighlightActive_ && !holding_ && selectedSlots_.empty() && !yHeld_) {
+            message = i18n::fmt(StrKey::MsgSearch, std::to_string(searchResults_.size()));
+            hints[n++] = {"B", StrKey::HintClear};
+            hints[n++] = {"+", StrKey::HintMenu};
+        } else if (holding_ && !heldMulti_.empty()) {
+            message = i18n::fmt(StrKey::MsgHoldingMulti, std::to_string(heldMulti_.size()),
+                      positionPreserve_ ? i18n::get(StrKey::KeepPositions) : "");
+            hints[n++] = {"A", StrKey::HintPlace};
+            hints[n++] = {"B", StrKey::HintReturn};
+            hints[n++] = {"X", StrKey::HintDelete};
+        } else if (holding_) {
+            const std::string heldName = nameWithEgg(heldPkm_);
+            if (!heldName.empty())
+                message = i18n::fmt(StrKey::MsgHoldingSingle, heldName,
+                                    std::to_string(heldPkm_.level()));
+            hints[n++] = {"A", StrKey::HintPlace};
+            hints[n++] = {"B", StrKey::HintReturn};
+            hints[n++] = {"X", StrKey::HintDelete};
+        } else if (yHeld_ && yDragActive_) {
+            // No keys: the instruction is to let go of one already held.
+            message = i18n::fmt(StrKey::StatusDrag, std::to_string(selectedSlots_.size()));
+        } else if (!selectedSlots_.empty()) {
+            message = i18n::fmt(StrKey::MsgSelected, std::to_string(selectedSlots_.size()),
+                      positionPreserve_ ? i18n::get(StrKey::KeepPositions) : "");
+            hints[n++] = {"A", StrKey::HintPickUp};
+            hints[n++] = {"Y", StrKey::HintToggleDrag};
+            hints[n++] = {"B", StrKey::HintClear};
+        } else {
+            hints[n++] = {HINT_DPAD, StrKey::HintMove};
+            hints[n++] = {"L/R", StrKey::HintBox};
+            hints[n++] = {"A", StrKey::HintPickPlace};
+            hints[n++] = {"Y", StrKey::HintSelect};
+            hints[n++] = {"YY", StrKey::HintAll};
+            hints[n++] = {"B", StrKey::HintCancel};
+            hints[n++] = {"X", StrKey::HintDetail};
+            hints[n++] = {"+", StrKey::HintMenu};
+        }
+
+        drawFooterBar(hints, n, message);
+    }
+
+    // Held Pokemon overlay (draw on top of panels, under popups)
+    if (holding_)
+        drawHeldOverlay();
+
+    // Menu popup overlay
+    if (showMenu_) {
+        drawMenuPopup();
+    }
+
+    // Search popups
+    if (showSearchFilter_) {
+        drawSearchFilterPopup();
+    }
+    if (showSearchResults_) {
+        drawSearchResultsPopup();
+    }
+
+    // Species picker overlays (drawn on top of search filter)
+    if (showSpeciesLetterPicker_) {
+        drawSpeciesLetterPicker();
+    }
+
+}
+
+
+// About (UI 2.0): what PokeChest is, the
+// games and versions it was tested with, the controls, and what it builds on.
+void UI::drawAboutPopup() {
+    drawDialogBackdrop();
+
+    // 56 taller than the content needs: the settings row above the buttons.
+    // PokeChest: +48 for the pkHouse credit, -56 for the settings row (one theme, no updates).
+    constexpr int W = 900, H = 616, PAD = 29;
+    const int x = (SCREEN_W - W) / 2, y = (SCREEN_H - H) / 2;
+    fillRounded(x, y, W, H, 22, T().panelBg);
+    // Accent along the top edge, inside the rounded corners.
+    drawRect(x + 22, y, W - 44, 4, T().accent);
+    strokeRounded(x, y, W, H, 22, 1, T().panelBorder);
+
+    TTF_Font* fTag = uiFont(11, true);
+
+    // --- Header ---------------------------------------------------------------
+    {
+        const int ix = x + PAD, iy = y + 35;
+        fillRounded(ix, iy, 64, 64, 16, T().badgeBg);
+        if (iconHouse_) {
+            SDL_SetTextureColorMod(iconHouse_, T().accent.r, T().accent.g, T().accent.b);
+            SDL_Rect dst = {ix + 16, iy + 16, 32, 32};
+            SDL_RenderCopy(renderer_, iconHouse_, nullptr, &dst);
+        }
+        const int tx = ix + 64 + 18;
+        TTF_Font* fName = uiFont(30, true);
+        TTF_Font* fTagline = uiFont(17, true);
+        drawText(APP_NAME, tx, iy - 4, T().text, fName);
+        const int nw = textWidth(APP_NAME, fName);
+
+        // Version and author, right.
+        TTF_Font* fVer = uiFont(16, true);
+        const std::string ver = "v" APP_VERSION;
+        const int vw = textWidth(ver, fVer) + 24;
+        const int vx = x + W - PAD - vw;
+        fillRounded(vx, iy, vw, 30, 8, T().bg);
+        strokeRounded(vx, iy, vw, 30, 8, 1, T().panelBorder);
+        drawTextCentered(ver, vx + vw / 2, iy + 15, T().text, fVer);
+
+        // What the launch check found, beside the version: a newer release in
+        // the accent, "up to date" in green, anything else quiet.
+        int taglineRight = vx - 12;
+#ifndef POKECHEST_NO_UPDATE
+        {
+            std::string status;
+            SDL_Color c = T().textMuted;
+            bool strong = false;
+            switch (Update::state()) {
+                case Update::State::Idle:      status = i18n::get(StrKey::UpdStatusOff); break;
+                case Update::State::Checking:  status = i18n::get(StrKey::UpdStatusChecking); break;
+                case Update::State::UpToDate:  status = i18n::get(StrKey::UpdStatusCurrent); c = T().statusOk; break;
+                case Update::State::Available:
+                    status = i18n::fmt(StrKey::UpdStatusAvailable, Update::latestVersion());
+                    c = T().accent;
+                    strong = true;
+                    break;
+                case Update::State::Failed:    status = i18n::get(StrKey::UpdStatusFailed); break;
+            }
+            TTF_Font* fS = uiFont(13, true);
+            const std::string s = fitText(status, fS, 260);
+            const int sw = 14 + 8 + 8 + textWidth(s, fS) + 12;
+            const int sx = vx - 8 - sw;
+            fillRounded(sx, iy, sw, 30, 8, strong ? T().badgeBg : SDL_Color{c.r, c.g, c.b, 30});
+            fillDisc(sx + 14, iy + 15, 4, c);
+            drawText(s, sx + 14 + 8 + 8, iy + 15 - TTF_FontHeight(fS) / 2, c, fS);
+            taglineRight = sx - 12;
+        }
+#endif
+        drawText(fitText(i18n::get(StrKey::AboutTagline), fTagline, taglineRight - (tx + nw + 12)),
+                 tx + nw + 12, iy + 10, T().textDim, fTagline);
+
+        TTF_Font* fBy = uiFont(13);
+        TTF_Font* fByB = uiFont(13, true);
+        const std::string link = "github.com/" APP_AUTHOR;
+        const std::string by = "by ";
+        const std::string author = APP_AUTHOR;
+        const std::string dotSep = " \xc2\xb7 ";
+        const int lw = textWidth(link, fByB);
+        int bx = x + W - PAD - lw;
+        drawText(link, bx, iy + 44, T().accent, fByB);
+        drawRect(bx, iy + 44 + TTF_FontAscent(fByB) + 2, lw, 1, T().accent);
+        bx -= textWidth(dotSep, fBy);
+        drawText(dotSep, bx, iy + 44, T().textDim, fBy);
+        bx -= textWidth(author, fByB);
+        drawText(author, bx, iy + 44, T().text, fByB);
+        bx -= textWidth(by, fBy);
+        drawText(by, bx, iy + 44, T().textDim, fBy);
+
+        // Description, under the name, clear of the right-hand block: one
+        // sentence per line, as the text breaks them.
+        TTF_Font* fDesc = uiFont(15);
+        const std::string desc = i18n::get(StrKey::AboutDesc);
+        const size_t nl = desc.find('\n');
+        const std::string line1 = desc.substr(0, nl);
+        const std::string line2 = nl == std::string::npos ? std::string() : desc.substr(nl + 1);
+        const int room = bx - 20 - tx;
+        drawText(fitText(line1, fDesc, room), tx, iy + 36, T().textDim, fDesc);
+        if (!line2.empty())
+            drawText(fitText(line2, fDesc, room), tx, iy + 56, T().textDim, fDesc);
+    }
+    drawRect(x, y + 126, W, 1, T().panelBorder);
+
+    // --- Supported games, left ---------------------------------------------------
+    {
+        struct Game { GameType tint; const char* name; const char* version; };
+        // Tested versions, as in the README. Titles are the games' own names.
+        static const Game games[] = {
+            {GameType::GP, "Let's Go Pikachu / Eevee",          "v1.0.2"},
+            {GameType::Sw, "Sword / Shield",                    "v1.3.2"},
+            {GameType::BD, "Brilliant Diamond / Shining Pearl", "v1.3.0"},
+            {GameType::LA, "Legends: Arceus",                   "v1.1.1"},
+            {GameType::S,  "Scarlet / Violet",                  "v4.0.0"},
+            {GameType::ZA, "Legends: Z-A",                      "v2.0.2"},
+            {GameType::FR, "FireRed / LeafGreen",               "v1.0.0"},
+        };
+        // 400 is twice what the longest title needs; the rest goes to the
+        // right column, whose translated labels are the long ones.
+        const int lx = x + PAD, lw = 400, ty = y + 150;
+        drawTextTracked(toUpperUtf8(i18n::get(StrKey::SupportedGames)), lx, ty, T().accentBank, fTag, 2);
+        TTF_Font* fNote = uiFont(12);
+        const std::string gv = i18n::get(StrKey::AboutGameVersion);
+        drawText(gv, lx + lw - textWidth(gv, fNote), ty - 1, T().textDim, fNote);
+
+        TTF_Font* fGame = uiFont(15, true);
+        TTF_Font* fVer = uiFont(14, true);
+        int ry = ty + 22;
+        for (const auto& g : games) {
+            fillRounded(lx, ry, lw, 40, 8, T().buttonBg);
+            fillDisc(lx + 17, ry + 20, 5, gameTint(g.tint));
+            const int vw = textWidth(g.version, fVer);
+            drawText(g.version, lx + lw - 12 - vw, ry + 20 - TTF_FontHeight(fVer) / 2, T().textDim, fVer);
+            drawText(fitText(g.name, fGame, lw - 34 - vw - 24), lx + 34, ry + 20 - TTF_FontHeight(fGame) / 2,
+                     T().text, fGame);
+            ry += 46;
+        }
+    }
+
+    // --- Controls and credits, right -----------------------------------------------
+    {
+        const int cx = x + PAD + 400 + 24, cw = W - PAD - (PAD + 400 + 24);
+        int cy = y + 150;
+        drawTextTracked(toUpperUtf8(i18n::get(StrKey::Controls)), cx, cy, T().accentBank, fTag, 2);
+        cy += 22;
+
+        struct Ctl { const char* keys; const char* label; };
+        const Ctl ctls[] = {
+            {"A", StrKey::CtlPickPlace}, {"B", StrKey::CtlCancel},
+            {"X", StrKey::CtlDetails},   {"Y", StrKey::CtlMulti},
+            {"L R", StrKey::CtlSwitchBox}, {"ZL ZR", StrKey::CtlBoxView},
+            {"+", StrKey::CtlMenu},      {"-", StrKey::CtlAbout},
+        };
+        TTF_Font* fLabel = uiFont(14);
+        const int colW = cw / 2;
+        for (int i = 0; i < 8; i++) {
+            const int kx = cx + (i % 2) * colW, kcy = cy + (i / 2) * 34 + 14;
+            const int kw = drawFooterKey(kx, kcy, ctls[i].keys, false);
+            drawText(fitText(i18n::get(ctls[i].label), fLabel, colW - kw - 18), kx + kw + 9,
+                     kcy - TTF_FontHeight(fLabel) / 2, T().text, fLabel);
+        }
+        cy += 4 * 34 + 12;
+
+        drawTextTracked(toUpperUtf8(i18n::get(StrKey::AboutBuiltOn)), cx, cy, T().accentBank, fTag, 2);
+        cy += 20;
+        // The projects by name, and the original credit line under each.
+        struct Credit { const char* project; const char* author; const char* line; };
+        const Credit credits[] = {
+            {"pkHouse", "Insektaure", StrKey::CreditPkHouse},   // PokeChest: a base deste app
+            {"PKHeX", "kwsch", StrKey::CreditPKHeX},
+            {"JKSV",  "J-D-K", StrKey::CreditJKSV},
+        };
+        TTF_Font* fProj = uiFont(15, true);
+        TTF_Font* fBy   = uiFont(13);
+        TTF_Font* fLine = uiFont(12);
+        for (const auto& c : credits) {
+            // The credit sentence wraps to a second line when a language
+            // needs it (Japanese and Russian do), rather than being cut.
+            const auto lines = wrapText(i18n::get(c.line), fLine, cw - 24, 2);
+            const int ch = 32 + static_cast<int>(lines.size()) * 16 + 6;
+            fillRounded(cx, cy, cw, ch, 10, T().bg);
+            drawText(c.project, cx + 12, cy + 8, T().text, fProj);
+            const int pw = textWidth(c.project, fProj);
+            drawText(std::string("by ") + c.author, cx + 12 + pw + 6, cy + 10, T().textDim, fBy);
+            for (size_t i = 0; i < lines.size(); i++)
+                drawText(lines[i], cx + 12, cy + 32 + static_cast<int>(i) * 16, T().textDim, fLine);
+            cy += ch + 7;
+        }
+    }
+
+    // --- Settings: the theme and the update check, above the buttons ------------
+    // About opens from nearly every screen, which makes it the one place the
+    // theme can be switched from anywhere. The screen behind redraws in it.
+    TTF_Font* f = uiFont(15, true);
+    if (THEME_COUNT > 1) {   // PokeChest: sem tema para escolher nem atualização, a linha some
+        drawRect(x, y + H - 113, W, 1, T().panelBorder);
+        const int cy = y + H - 85;
+
+        // L R  Theme  < name >
+        int ax = x + PAD;
+        ax += drawFooterKey(ax, cy, "L R", false) + 10;
+        const std::string tl = i18n::get(StrKey::MenuTheme);
+        drawText(tl, ax, cy - TTF_FontHeight(f) / 2, T().text, f);
+        ax += textWidth(tl, f) + 14;
+        TTF_Font* fName = uiFont(14, true);
+        const int bw = 28, bh = 26, nameW = 120;
+        for (int side = 0; side < 2; side++) {
+            const int bx = side ? ax + bw + nameW : ax;
+            fillRounded(bx, cy - bh / 2, bw, bh, 7, T().buttonBg);
+            strokeRounded(bx, cy - bh / 2, bw, bh, 7, 1, T().buttonBorder);
+            fillArrow(bx + bw / 2.0f, cy, 6, side ? ArrowDir::Right : ArrowDir::Left, T().text);
+        }
+        drawTextCentered(fitText(getThemeName(themeIndex_), fName, nameW - 8), ax + bw + nameW / 2, cy,
+                         T().text, fName);
+        const int themeRight = ax + bw * 2 + nameW;
+
+#ifndef POKECHEST_NO_UPDATE
+        // Y: whether to look for a new release at launch, as a switch. It
+        // renames sdmc:/config/pkHouse/autoUPD_on.cfg / autoUPD_off.cfg.
+        const std::string state = i18n::get(autoUpdate_ ? StrKey::FilterYes : StrKey::GtsFilterNo);
+        TTF_Font* fState = uiFont(14);
+        const int tw = 44, th = 24;
+        const int stateW = textWidth(state, fState);
+        const int keyW = drawFooterKey(0, -100, "Y", true);
+        // Right-aligned, so the two settings sit at the row's two ends.
+        const std::string al = i18n::get(StrKey::UpdAutoLabel);
+        const int room = (x + W - PAD) - (themeRight + 32) - keyW - 10 - 10 - tw - 10 - stateW;
+        const std::string alFit = fitText(al, f, room);
+        int sx = x + W - PAD - (keyW + 10 + textWidth(alFit, f) + 10 + tw + 10 + stateW);
+        sx += drawFooterKey(sx, cy, "Y", false) + 10;
+        drawText(alFit, sx, cy - TTF_FontHeight(f) / 2, T().text, f);
+        sx += textWidth(alFit, f) + 10;
+        fillRounded(sx, cy - th / 2, tw, th, th / 2, autoUpdate_ ? T().accent : T().bg);
+        strokeRounded(sx, cy - th / 2, tw, th, th / 2, 1, autoUpdate_ ? T().accent : T().buttonBorder);
+        fillDisc(autoUpdate_ ? sx + tw - 12 : sx + 12, cy, 8, autoUpdate_ ? T().keyCapText : T().textDim);
+        sx += tw + 10;
+        drawText(state, sx, cy - TTF_FontHeight(fState) / 2, autoUpdate_ ? T().text : T().textDim, fState);
+#else
+        (void)themeRight;
+#endif
+    }
+
+    // --- Check now and Close -------------------------------------------------------
+    drawRect(x, y + H - 57, W, 1, T().panelBorder);
+    {
+        const std::string label = i18n::get(StrKey::HintClose);
+        const int keysW = drawFooterKey(0, -100, "B -", true);
+        const int bw = 12 + keysW + 10 + textWidth(label, f) + 16, bh = 38;
+        const int bx = x + W - PAD - bw, by = y + H - 47;
+        fillRounded(bx, by, bw, bh, 10, T().buttonBg);
+        strokeRounded(bx, by, bw, bh, 10, 1, T().buttonBorder);
+        drawFooterKey(bx + 12, by + bh / 2, "B -", false);
+        drawText(label, bx + 12 + keysW + 10, by + bh / 2 - TTF_FontHeight(f) / 2, T().text, f);
+
+#ifndef POKECHEST_NO_UPDATE
+        // X: check for a new release now, whatever the switch says. Dimmed
+        // while a check is running, since pressing it then does nothing.
+        const bool checking = Update::state() == Update::State::Checking;
+        const std::string cl = i18n::get(StrKey::UpdCheckNow);
+        const int ckW = drawFooterKey(0, -100, "X", true);
+        const int cw = 12 + ckW + 10 + textWidth(cl, f) + 16;
+        const int cbx = bx - 12 - cw;
+        fillRounded(cbx, by, cw, bh, 10, T().buttonBg);
+        strokeRounded(cbx, by, cw, bh, 10, 1, T().buttonBorder);
+        drawFooterKey(cbx + 12, by + bh / 2, "X", false);
+        drawText(cl, cbx + 12 + ckW + 10, by + bh / 2 - TTF_FontHeight(f) / 2,
+                 checking ? T().textMuted : T().text, f);
+#else
+        const int cbx = bx;   // sem o botão de checar: o tour encosta no Fechar
+#endif
+
+        // A: the first-launch tour again, at the other end of the row.
+        const std::string tl = i18n::get(StrKey::AboutTour);
+        const int tkW = drawFooterKey(0, -100, "A", true);
+        const int tw = 12 + tkW + 10 + textWidth(tl, f) + 16;
+        const int tbx = x + PAD;
+        if (tbx + tw <= cbx - 12) {
+            fillRounded(tbx, by, tw, bh, 10, T().buttonBg);
+            strokeRounded(tbx, by, tw, bh, 10, 1, T().buttonBorder);
+            drawFooterKey(tbx + 12, by + bh / 2, "A", false);
+            drawText(tl, tbx + 12 + tkW + 10, by + bh / 2 - TTF_FontHeight(f) / 2, T().text, f);
+
+            // +: every release's notes, beside the tour.
+            const std::string gl = i18n::get(StrKey::AboutChangelog);
+            const int gkW = drawFooterKey(0, -100, "+", true);
+            const int gw = 12 + gkW + 10 + textWidth(gl, f) + 16;
+            const int gbx = tbx + tw + 12;
+            if (gbx + gw <= cbx - 12) {
+                fillRounded(gbx, by, gw, bh, 10, T().buttonBg);
+                strokeRounded(gbx, by, gw, bh, 10, 1, T().buttonBorder);
+                drawFooterKey(gbx + 12, by + bh / 2, "+", false);
+                drawText(gl, gbx + 12 + gkW + 10, by + bh / 2 - TTF_FontHeight(f) / 2, T().text, f);
+            }
+        }
+    }
+}
+
+// --- Box overview (ZL/ZR), UI 2.0 -------------------------------------------------
+//
+// Laid out after external/UI_2.0 "Box overview (ZL ZR)": the save and the bank
+// as two tabs, every box of the one on show as a card with a dot per slot, and
+// the sprite preview of the highlighted box on top.
+
+int UI::panelBoxCount(Panel panel) const {
+    if (panel == Panel::Bank) return bank_.boxCount();
+    return isDualBankMode() ? bankLeft_.boxCount() : save_.boxCount();
+}
+
+std::string UI::panelBoxName(Panel panel, int box) const {
+    if (panel == Panel::Bank) return bank_.getBoxName(box);
+    return isDualBankMode() ? bankLeft_.getBoxName(box) : save_.getBoxName(box);
+}
+
+SDL_Rect UI::boxCardRect(int idx, int totalBoxes) const {
+    const int rows = std::max(1, (totalBoxes + BV_COLS - 1) / BV_COLS);
+    const int cardH = std::min(BV_CARD_H, (BV_BOTTOM - BV_TOP - (rows - 1) * BV_ROW_GAP) / rows);
+    const int col = idx % BV_COLS, row = idx / BV_COLS;
+    // Columns spread edge to edge over the same width as the info strip.
+    const int x = INFO_X + col * (INFO_W - BV_CARD_W) / (BV_COLS - 1);
+    const int y = BV_TOP + row * (cardH + BV_ROW_GAP);
+    return {x, y, BV_CARD_W, cardH};
+}
+
+void UI::drawBoxViewTabs() {
+    constexpr int X = 32, Y = 11, H = 50, PAD = 5, TAB_H = H - 2 * PAD;
+    constexpr int CHIP_W = 28, CHIP_H = 20;
+    TTF_Font* fTab  = uiFont(15, true);
+    TTF_Font* fChip = uiFont(12, true);
+
+    const std::string dot = " \xc2\xb7 ";
+    std::string labels[2];
+    if (isDualBankMode()) {
+        labels[0] = i18n::get(StrKey::TabBank) + dot
+                  + (leftBankName_.empty() ? i18n::get(StrKey::NoBankLoaded) : leftBankName_);
+    } else {
+        labels[0] = i18n::get(StrKey::TabSave) + dot + gameDisplayNameOf(selectedGame_);
+    }
+    labels[1] = i18n::get(StrKey::TabBank) + dot + activeBankName_;
+    for (auto& l : labels) l = fitText(l, fTab, 260);
+
+    // Tab widths: 12 | chip | 10 | label | 16, mirrored for the right-hand tab.
+    int tabW[2];
+    for (int i = 0; i < 2; i++)
+        tabW[i] = 12 + CHIP_W + 10 + textWidth(labels[i], fTab) + 16;
+    const int W = PAD + tabW[0] + PAD + tabW[1] + PAD;
+
+    fillRounded(X, Y, W, H, 12, T().panelBg);
+    strokeRounded(X, Y, W, H, 12, 1, T().panelBorder);
+
+    int tx = X + PAD;
+    for (int i = 0; i < 2; i++) {
+        const bool active = (i == 0) == (boxViewPanel_ == Panel::Game);
+        const int ty = Y + PAD, tcy = ty + TAB_H / 2;
+        if (active)
+            fillRounded(tx, ty, tabW[i], TAB_H, 9, T().accent);
+
+        const SDL_Color labelColor = active ? T().keyCapText : T().textDim;
+        const SDL_Color chipBg     = active ? T().bg : T().keyCap;
+        const SDL_Color chipText   = active ? T().text : T().keyCapText;
+        const char* chip = i == 0 ? "ZL" : "ZR";
+
+        // The chip sits on the outer side of each tab, like the triggers.
+        const int chipX = i == 0 ? tx + 12 : tx + tabW[i] - 12 - CHIP_W;
+        const int labelX = i == 0 ? chipX + CHIP_W + 10 : tx + 16;
+        fillRounded(chipX, tcy - CHIP_H / 2, CHIP_W, CHIP_H, 5, chipBg);
+        drawTextCentered(chip, chipX + CHIP_W / 2, tcy, chipText, fChip);
+        drawText(labels[i], labelX, tcy - TTF_FontHeight(fTab) / 2, labelColor, fTab);
+        tx += tabW[i] + PAD;
+    }
+}
+
+void UI::drawBoxViewStats() {
+    int total = 0, shiny = 0, free = 0;
+    const int boxes = panelBoxCount(boxViewPanel_);
+    for (int b = 0; b < boxes; b++) {
+        for (const auto& sd : getSlotDisplays(boxViewPanel_, b)) {
+            if (sd.empty) { free++; continue; }
+            total++;
+            if (sd.shiny && !sd.egg) shiny++;
+        }
+    }
+
+    // Right to left: "792 free slots", "* 8 shiny", "168 Pokemon".
+    TTF_Font* fNum  = uiFont(15, true);
+    TTF_Font* fWord = uiFont(15);
+    const int baseline = 42;
+    int x = SCREEN_W - 32;
+    auto segment = [&](int value, const std::string& word, bool star) {
+        const std::string num = std::to_string(value);
+        const std::string w = " " + word;
+        x -= textWidth(w, fWord);
+        drawText(w, x, baseline - TTF_FontAscent(fWord), T().textDim, fWord);
+        x -= textWidth(num, fNum);
+        drawText(num, x, baseline - TTF_FontAscent(fNum), T().text, fNum);
+        if (star && iconShiny_) {
+            constexpr int ICON = 13;
+            x -= ICON + 6;
+            SDL_SetTextureColorMod(iconShiny_, T().accent.r, T().accent.g, T().accent.b);
+            SDL_Rect dst = {x, baseline - ICON, ICON, ICON};
+            SDL_RenderCopy(renderer_, iconShiny_, nullptr, &dst);
+            SDL_SetTextureColorMod(iconShiny_, 255, 255, 255);
+        }
+        x -= 22;
+    };
+    segment(free,  i18n::get(StrKey::OvFreeSlots), false);
+    segment(shiny, i18n::get(StrKey::OvShiny),     true);
+    segment(total, i18n::get(StrKey::OvPokemon),   false);
+}
+
+int UI::drawBoxViewLegend(bool measureOnly) {
+    struct Item { SDL_Color color; const char* key; bool alphaOnly; };
+    const Item all[] = {
+        {T().miniDotFull,    StrKey::LegendPokemon,     false},
+        {T().accent,         StrKey::LegendShiny,       false},
+        {T().alphaMark,      StrKey::LegendAlpha,       false},
+        {T().shinyAlphaMark, StrKey::LegendShinyAlpha,  true},
+        {T().eggMark,        StrKey::Egg,               false},
+    };
+    // Shiny alphas only exist where alphas do; elsewhere the entry is noise.
+    const bool alphas = gameInfo(selectedGame_).hasAlphaForms;
+    Item items[5];
+    int count = 0;
+    for (const auto& it : all)
+        if (!it.alphaOnly || alphas) items[count++] = it;
+
+    TTF_Font* f = uiFont(13);
+    constexpr int DOT = 9;
+    const int cy = FOOTER_Y + FOOTER_H / 2;
+
+    int w = 0;
+    for (int i = 0; i < count; i++)
+        w += (w ? 16 : 0) + DOT + 6 + textWidth(i18n::get(items[i].key), f);
+    if (measureOnly) return w;
+
+    int x = SCREEN_W - 32 - w;
+    for (int i = 0; i < count; i++) {
+        const auto& it = items[i];
+        const std::string& label = i18n::get(it.key);
+        fillRounded(x, cy - DOT / 2, DOT, DOT, 2, it.color);
+        x += DOT + 6;
+        drawText(label, x, cy - TTF_FontHeight(f) / 2, T().textDim, f);
+        x += textWidth(label, f) + 16;
+    }
+    return w;
+}
+
+void UI::drawBoxCard(int idx, const SDL_Rect& r, bool isCursor) {
+    const auto& disp = getSlotDisplays(boxViewPanel_, idx);
+    const int activeBox = (boxViewPanel_ == Panel::Game) ? gameBox_ : bankBox_;
+
+    bool hasMatch = false;
+    int filled = 0;
+    for (int s = 0; s < (int)disp.size(); s++) {
+        if (!disp[s].empty) filled++;
+        if (searchHighlightActive_ && !hasMatch)
+            hasMatch = isSearchMatch(boxViewPanel_, idx, s);
+    }
+
+    if (isCursor)
+        strokeRounded(r.x - 6, r.y - 6, r.w + 12, r.h + 12, 17, 3, T().accent);
+    fillRounded(r.x, r.y, r.w, r.h, 12, isCursor ? T().slotFull : T().panelBg);
+    strokeRounded(r.x, r.y, r.w, r.h, 12, 1, hasMatch ? T().searchMatch : T().panelBorder);
+    if (hasMatch)
+        strokeRounded(r.x, r.y, r.w, r.h, 12, 2, T().searchMatch);
+
+    // Name and fill. The box the panel is showing right now keeps its name in
+    // the accent colour, so it is easy to find your way back to it.
+    TTF_Font* fName  = uiFont(15, true);
+    TTF_Font* fCount = uiFont(13);
+    const std::string count = std::to_string(filled) + "/" + std::to_string((int)disp.size());
+    const int countW = textWidth(count, fCount);
+    const int baseline = r.y + 27;
+    drawText(count, r.x + r.w - 13 - countW, baselineTop(fCount, baseline), T().textMuted, fCount);
+    const std::string name = fitText(panelBoxName(boxViewPanel_, idx), fName, r.w - 26 - countW - 6);
+    drawText(name, r.x + 13, baselineTop(fName, baseline),
+             idx == activeBox ? T().accent : T().text, fName);
+
+    // One dot per slot. The pitch shrinks with the card on 40-box games.
+    const int cols = gridCols(), rows = 5;
+    const int gridTop = r.y + 42;
+    const int pitch = std::max(5, std::min(BV_DOT_PITCH, (r.y + r.h - 12 - gridTop) / rows));
+    const int dot = pitch - 4;
+    const int gridW = cols * pitch - (pitch - dot);
+    const int gx = r.x + (r.w - gridW) / 2;
+    for (int s = 0; s < rows * cols && s < (int)disp.size(); s++) {
+        const auto& sd = disp[s];
+        SDL_Color c = T().miniDotEmpty;
+        if (!sd.empty) {
+            if (sd.egg)                    c = T().eggMark;
+            else if (sd.shiny && sd.alpha) c = T().shinyAlphaMark;
+            else if (sd.shiny)             c = T().accent;
+            else if (sd.alpha)             c = T().alphaMark;
+            else                           c = T().miniDotFull;
+            if (searchHighlightActive_ && isSearchMatch(boxViewPanel_, idx, s))
+                c = T().searchMatch;
+        }
+        fillRounded(gx + (s % cols) * pitch, gridTop + (s / cols) * pitch, dot, dot, 2, c);
+    }
+}
+
+void UI::drawBoxViewOverlay() {
+    // Full screen: nothing of the box view shows through.
+    SDL_SetRenderDrawColor(renderer_, T().bg.r, T().bg.g, T().bg.b, 255);
+    SDL_RenderClear(renderer_);
+    drawAmbient();   // PokeChest
+    // PokeChest: sem a faixa dourada do pkHouse no topo
+
+    drawBoxViewTabs();
+    drawBoxViewStats();
+
+    const int totalBoxes = panelBoxCount(boxViewPanel_);
+    SDL_Rect cursorCard{0, 0, 0, 0};
+    for (int i = 0; i < totalBoxes; i++) {
+        const SDL_Rect r = boxCardRect(i, totalBoxes);
+        const bool isCursor = (i == boxViewCursor_);
+        if (isCursor) cursorCard = r;
+        drawBoxCard(i, r, isCursor);
+    }
+
+    // Same keys as before the redesign, plus ZL/ZR to flip between the tabs.
+    const bool canRename = isDualBankMode() || (boxViewPanel_ == Panel::Bank);
+    ButtonHint hints[6];
+    int n = 0;
+    hints[n++] = {"A", StrKey::HintGoToBox};
+    if (canRename)
+        hints[n++] = {"Y", StrKey::HintRename};
+    hints[n++] = {"B", StrKey::HintCancel};
+    hints[n++] = {HINT_DPAD, StrKey::HintNavigate};
+    hints[n++] = {"ZL ZR", isDualBankMode() ? StrKey::HintLeftRight : StrKey::HintSaveBank};
+    hints[n++] = {"-", StrKey::HintAbout};
+    drawFooterBar(hints, n, std::string(), drawBoxViewLegend(true));
+    drawBoxViewLegend(false);
+
+    // Sprite preview of the highlighted box, last so it sits on top.
+    if (totalBoxes > 0)
+        drawBoxPreview(boxViewCursor_, cursorCard);
+}
+
+void UI::drawBoxPreview(int boxIdx, const SDL_Rect& card) {
+    const int cols = gridCols();
+    const int rows = 5;
+
+    const int innerW = cols * BV_MINI_CELL + (cols - 1) * BV_MINI_PAD;
+    const int innerH = rows * BV_MINI_CELL + (rows - 1) * BV_MINI_PAD;
+    const int w = innerW + 2 * BV_PREVIEW_PAD;
+    const int h = innerH + 2 * BV_PREVIEW_PAD + BV_PREVIEW_HDR;
+
+    // Below the card, or above it when that would run into the footer; kept
+    // inside the card area horizontally.
+    int x = card.x + card.w / 2 - w / 2;
+    int y = card.y + card.h + 10;
+    if (y + h > FOOTER_Y - 4)
+        y = card.y - h - 10;
+    if (y < ACCENT_RULE_H + 4)
+        y = ACCENT_RULE_H + 4;
+    x = std::max(INFO_X, std::min(x, INFO_X + INFO_W - w));
+
+    fillRounded(x, y, w, h, 12, T().buttonBg);
+    strokeRounded(x, y, w, h, 12, 1, T().cellBorder);
+
+    TTF_Font* fName = uiFont(15, true);
+    drawTextCentered(fitText(panelBoxName(boxViewPanel_, boxIdx), fName, w - 20),
+                     x + w / 2, y + BV_PREVIEW_PAD + BV_PREVIEW_HDR / 2 - 4, T().text, fName);
+
+    const int gx = x + BV_PREVIEW_PAD;
+    const int gy = y + BV_PREVIEW_PAD + BV_PREVIEW_HDR;
+    const auto& disp = getSlotDisplays(boxViewPanel_, boxIdx);
+    for (int s = 0; s < rows * cols && s < (int)disp.size(); s++) {
+        const auto& sd = disp[s];
+        const int sx = gx + (s % cols) * (BV_MINI_CELL + BV_MINI_PAD);
+        const int sy = gy + (s / cols) * (BV_MINI_CELL + BV_MINI_PAD);
+        if (sd.empty) {
+            fillRounded(sx, sy, BV_MINI_CELL, BV_MINI_CELL, 6, T().slotEmpty);
+            continue;
+        }
+        fillRounded(sx, sy, BV_MINI_CELL, BV_MINI_CELL, 6, T().slotFull);
+        drawSpriteFit(spriteFor(sd.species, sd.form, sd.shiny, sd.egg),
+                      sx + BV_MINI_CELL / 2, sy + BV_MINI_CELL / 2, BV_MINI_SPRITE);
+
+        if (searchHighlightActive_) {
+            if (isSearchMatch(boxViewPanel_, boxIdx, s))
+                strokeRounded(sx, sy, BV_MINI_CELL, BV_MINI_CELL, 6, 2, T().searchMatch);
+            else
+                fillRounded(sx, sy, BV_MINI_CELL, BV_MINI_CELL, 6, T().searchDim);
+        }
+    }
+}
+
+void UI::drawHeldOverlay() {
+    if (!holding_)
+        return;
+
+    const Pokemon& pkm = heldMulti_.empty() ? heldPkm_ : heldMulti_[0];
+    if (pkm.species() == 0)
+        return;
+    SDL_Texture* sprite = spriteFor(pkm.species(), pkm.form(), pkm.isShiny(), pkm.isEgg());
+    if (!sprite)
+        return;
+
+    // Lifted off the cursor cell, a little down and right, semi-transparent.
+    const SDL_Rect cell = slotRect(cursor_.panel, cursor_.col, cursor_.row);
+    constexpr int DRAG_OFS = 8;
+    drawSpriteFit(sprite, cell.x + CELL_W / 2 + DRAG_OFS, cell.y + CELL_H / 2 + DRAG_OFS,
+                  SPRITE_SIZE, 180);
+
+    // Multi-hold: how many are in hand.
+    if (heldMulti_.size() > 1) {
+        const int cx = cell.x + CELL_W - 4, cy = cell.y + CELL_H - 4;
+        fillDisc(cx, cy, 12, T().selected);
+        drawTextCentered(std::to_string(heldMulti_.size()), cx, cy, T().textOnBadge,
+                         uiFont(14, true));
+    }
+}

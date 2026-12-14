@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Gera o pacote de dados da Pokédex do Switch (src/PokeChest.Switch/romfs/dex) com o núcleo do app de PC. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\PokeChest.Core\PokeChest.Core.csproj" />
+  </ItemGroup>
+</Project>
