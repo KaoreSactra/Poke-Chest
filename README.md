@@ -6,7 +6,7 @@
 
 <p align="center">
   Um cofre de Pokémon no estilo do HOME, que roda no seu computador.<br>
-  Pokédex, boxes, conversão entre os jogos de Switch, saves direto do console e companhia na área de trabalho.
+  Pokédex, boxes, conversão entre os jogos (de Red/Blue a Z-A), saves direto do console e companhia na área de trabalho.
 </p>
 
 ![Pokédex com o painel de um Pokémon aberto](docs/prints/pokedex.png)
@@ -16,15 +16,16 @@
 ### Pokédex
 
 - Pokédex nacional, com formas regionais e mega, e filtros por geração, tipo e situação (vistos, capturados, em posse) somando todos os saves.
-- Painel com habitat animado, descrição, habilidades, atributos, relações de tipo, golpes, evolução e onde encontrar, por versão do jogo.
+- Painel com habitat animado, descrição, habilidades, atributos, relações de tipo, golpes, evolução e onde encontrar, por versão do jogo (todas as 38 versões).
+- Descrições em inglês, espanhol, francês, alemão, italiano, japonês, coreano e chinês, com o texto oficial dos jogos.
 - **Modo Pokémon:** não vistos aparecem como vulto; vistos e não capturados, sem cor.
 
 ### Boxes e cofre
 
 ![Boxes do save ao lado do cofre](docs/prints/boxes.png)
 
-- Lê saves de Let's Go, Sword/Shield, Brilliant Diamond/Shining Pearl, Legends: Arceus, Scarlet/Violet e Legends: Z-A, soltos ou dentro do `.zip` do JKSV.
-- Move entre os saves e o cofre, um ou vários de uma vez, **convertendo entre os jogos**.
+- Lê saves de todos os jogos principais, de Red/Blue/Yellow a Legends: Z-A (GB, GBA, DS, 3DS e Switch): de emulador (`.sav`, `.dsv`…), do Checkpoint/JKSM (`main`) ou dentro do `.zip` do JKSV.
+- Move entre os saves e o cofre, um ou vários de uma vez, **convertendo entre os jogos** pelos caminhos oficiais, sempre para a frente (um Pokémon de Switch não volta para um jogo antigo).
 - Mostra shiny, Gigantamax, Alpha e os dados de cada exemplar.
 
 ### Jardins
