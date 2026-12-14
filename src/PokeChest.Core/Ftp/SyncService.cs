@@ -144,7 +144,9 @@ public sealed class SyncService : IDisposable
     private static Func<string, bool> Matcher(string pattern)
     {
         if (pattern.Length == 0)
-            return name => SaveContainer.IsZip(name) || SaveContainer.SaveNames.Contains(name, StringComparer.OrdinalIgnoreCase);
+            // Os mesmos nomes da busca em pasta: JKSV/Checkpoint e saves de emulador (.sav do GBA etc.).
+            // O tamanho é conferido ao baixar, quando o PKHeX abre o arquivo.
+            return name => SaveContainer.IsCandidate(name, 0);
         try
         {
             var regex = FtpClient.PatternToRegex(pattern);
@@ -343,7 +345,7 @@ public sealed class SyncService : IDisposable
 
         var bytes = SaveContainer.Extract(target, content);
         if (bytes is null || SaveReader.Open(bytes) is null)
-            throw new MoveException($"{remote.Name} não é um save de Switch reconhecido.");
+            throw new MoveException($"{remote.Name} não é um save de Pokémon reconhecido.");
 
         storage.Exclusive(() =>
         {
@@ -378,7 +380,8 @@ public sealed class SyncService : IDisposable
             RemoteDate = newest?.Date,
             LocalHash = Hash(content),
         });
-        Report(link.Id, "ok", $"Enviado: {name}. Restaure no console pelo JKSV.");
+        // Um .zip é backup do JKSV; um save solto (ex.: .sav de emulador) já substituiu o do jogo.
+        Report(link.Id, "ok", SaveContainer.IsZip(name) ? $"Enviado: {name}. Restaure no console pelo JKSV." : $"Enviado: {name}.");
     }
 
     private static string UploadNameFor(ConsoleLink link, LinkState state)

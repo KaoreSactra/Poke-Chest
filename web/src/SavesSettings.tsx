@@ -59,7 +59,7 @@ export function SavesSettings({ library, fromConsole }: { library: Library; from
 
       {found && (
         <section className="encontrados">
-          <h3>{found.length ? `${found.length} saves encontrados` : "Nenhum save de Switch nessa pasta"}</h3>
+          <h3>{found.length ? `${found.length} saves encontrados` : "Nenhum save de Pokémon nessa pasta"}</h3>
           <ul className="save-list">
             {found.map((item, index) => (
               <li key={item.path}>

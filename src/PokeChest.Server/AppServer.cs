@@ -38,6 +38,22 @@ public static class AppServer
 
         app.MapGet("/api/dex", () => Dex.All());
 
+        // Descrições em outros idiomas, com o texto oficial dos jogos.
+        var texts = new Texts(assets.Folder);
+        app.Lifetime.ApplicationStopped.Register(texts.Dispose);
+        app.MapGet("/api/texts/{language}", async (string language, CancellationToken cancel) =>
+        {
+            if (!Texts.IsOfficial(language)) return Results.NotFound();
+            try
+            {
+                return Results.Bytes(await texts.ReadOfficial(language, cancel), "application/json");
+            }
+            catch (HttpRequestException failure)
+            {
+                return Results.Problem($"Não foi possível baixar os textos: {failure.Message}", statusCode: 502);
+            }
+        });
+
         app.MapGet("/api/dex/{number:int}", (int number, int form, string game) =>
             DexReader.Read(number, form, game) is { } entry ? Results.Ok(entry) : Results.NotFound());
 

@@ -17,15 +17,19 @@ public static class DexReader
 
     private static readonly Dictionary<string, Game> Games = CreateGames();
 
-    private static Game ForContext(EntityContext context) => Games.Values.First(game => game.Context == context);
+    /// <summary>O jogo do save: vários jogos dividem a geração, mas não as espécies nem os golpes.</summary>
+    private static Game ForSave(SaveFile save) =>
+        Games.Values.FirstOrDefault(game => game.Version == save.Version)
+        ?? Games.Values.FirstOrDefault(game => save.Version.Contains(game.Version))
+        ?? Games.Values.Last(game => game.Context == save.Context);
 
-    internal static bool Exists(EntityContext context, ushort species, byte form) => ForContext(context).Has(species, form);
+    internal static bool Exists(SaveFile save, ushort species, byte form) => ForSave(save).Has(species, form);
 
     /// <summary>Golpes que a espécie (ou uma pré-evolução dela) aprende no jogo.</summary>
-    internal static HashSet<ushort> Learnable(EntityContext context, PKM pk)
+    internal static HashSet<ushort> Learnable(SaveFile save, PKM pk)
     {
-        var game = ForContext(context);
-        var line = EvolutionTree.GetEvolutionTree(context).Reverse.GetPreEvolutions(pk.Species, pk.Form)
+        var game = ForSave(save);
+        var line = EvolutionTree.GetEvolutionTree(game.Context).Reverse.GetPreEvolutions(pk.Species, pk.Form)
             .Append((pk.Species, pk.Form));
         var moves = new HashSet<ushort>();
 
@@ -34,7 +38,7 @@ public static class DexReader
             if (!game.Has(species, form)) continue;
             var known = new bool[GameInfo.Strings.Move.Count];
             var evolution = new EvoCriteria { Species = species, Form = form, LevelMin = 1, LevelMax = 100 };
-            game.AllMoves(known, pk, evolution, MoveSourceType.All);
+            AllMoves(game, known, pk, evolution, MoveSourceType.All);
             for (ushort id = 1; id < known.Length; id++)
                 if (known[id]) moves.Add(id);
             foreach (var id in game.Learnset(species, form).GetAllMoves())
@@ -47,10 +51,37 @@ public static class DexReader
         return moves;
     }
 
-    /// <summary>Os quatro golpes mais recentes por nível, até o nível atual.</summary>
-    internal static List<ushort> LevelMoves(EntityContext context, PKM pk)
+    /// <summary>
+    /// Golpes de várias fontes de uma vez. Se o PKHeX falhar numa delas (os tutores especiais de
+    /// Diamond/Pearl/Platinum estouram índice), refaz fonte por fonte e pula só a que quebra.
+    /// </summary>
+    private static void AllMoves(Game game, bool[] known, PKM pk, EvoCriteria evolution, MoveSourceType types)
     {
-        var learnset = ForContext(context).Learnset(pk.Species, pk.Form);
+        try
+        {
+            game.AllMoves(known, pk, evolution, types);
+        }
+        catch (IndexOutOfRangeException)
+        {
+            foreach (var single in Enum.GetValues<MoveSourceType>())
+            {
+                // Só as fontes simples (um bit) pedidas.
+                if (single == 0 || (single & (single - 1)) != 0 || (types & single) == 0) continue;
+                try
+                {
+                    game.AllMoves(known, pk, evolution, single);
+                }
+                catch (IndexOutOfRangeException)
+                {
+                }
+            }
+        }
+    }
+
+    /// <summary>Os quatro golpes mais recentes por nível, até o nível atual.</summary>
+    internal static List<ushort> LevelMoves(SaveFile save, PKM pk)
+    {
+        var learnset = ForSave(save).Learnset(pk.Species, pk.Form);
         var moves = learnset.GetAllMoves().ToArray();
         var levels = learnset.GetAllLevels().ToArray();
         return moves.Where((id, index) => id != 0 && levels[index] <= pk.CurrentLevel).Distinct().TakeLast(4).ToList();
@@ -77,7 +108,10 @@ public static class DexReader
         var details = new DexDetails(
             info.Type1 == info.Type2 ? [info.Type1] : [info.Type1, info.Type2],
             new Stats(info.HP, info.ATK, info.DEF, info.SPA, info.SPD, info.SPE),
-            game.HasAbilities && info is IPersonalAbility12H abilities ? ReadAbilities(abilities) : null,
+            !game.HasAbilities ? null
+                : info is IPersonalAbility12H hidden ? ReadAbilities(hidden)
+                : info is IPersonalAbility12 pair ? ReadAbilities(pair)
+                : null,
             game.EggMoves is null
                 ? null
                 : new Breeding(
@@ -95,6 +129,15 @@ public static class DexReader
             ReadMoves(game, species, learnForm));
 
         return new DexEntry(entry, available, shown, details);
+    }
+
+    /// <summary>Gerações 3 e 4: duas habilidades, sem a oculta.</summary>
+    private static List<Ability> ReadAbilities(IPersonalAbility12 info)
+    {
+        var list = new List<Ability> { new(info.Ability1, GameInfo.Strings.Ability[info.Ability1], false) };
+        if (info.Ability2 != info.Ability1 && info.Ability2 != 0)
+            list.Add(new(info.Ability2, GameInfo.Strings.Ability[info.Ability2], false));
+        return list;
     }
 
     private static List<Ability> ReadAbilities(IPersonalAbility12H info)
@@ -207,7 +250,7 @@ public static class DexReader
         List<Move> FromSource(MoveSourceType source)
         {
             var known = new bool[GameInfo.Strings.Move.Count];
-            game.AllMoves(known, pk, evolution, source);
+            AllMoves(game, known, pk, evolution, source);
             return Enumerable.Range(1, known.Length - 1)
                 .Where(id => known[id])
                 .Select(id => ToMove((ushort)id))
@@ -228,6 +271,59 @@ public static class DexReader
 
     private static Dictionary<string, Game> CreateGames()
     {
+        // Gerações 1 a 7: a tabela de atributos não limita as espécies à geração, então o limite vai junto.
+        static Game Classic(
+            GameVersion version, EntityContext context, ushort last,
+            Func<ushort, byte, bool> present, Func<ushort, byte, PersonalInfo> info, Func<PKM> blank,
+            Func<ushort, byte, Learnset> learnset, Action<bool[], PKM, EvoCriteria, MoveSourceType> all,
+            Func<ushort, byte, ushort[]>? eggs) => new(
+            version, context, (species, form) => species <= last && present(species, form), info, blank, learnset, all,
+            eggs, HasAbilities: context >= EntityContext.Gen3);
+
+        static Game RedBlue(GameVersion version) => Classic(version, EntityContext.Gen1, 151,
+            PersonalTable.RB.IsPresentInGame, PersonalTable.RB.GetFormEntry, () => new PK1(),
+            LearnSource1RB.Instance.GetLearnset, (r, pk, evo, t) => LearnSource1RB.Instance.GetAllMoves(r, pk, evo, t), null);
+        static Game GoldSilver(GameVersion version) => Classic(version, EntityContext.Gen2, 251,
+            PersonalTable.GS.IsPresentInGame, PersonalTable.GS.GetFormEntry, () => new PK2(),
+            LearnSource2GS.Instance.GetLearnset, (r, pk, evo, t) => LearnSource2GS.Instance.GetAllMoves(r, pk, evo, t),
+            (s, f) => LearnSource2GS.Instance.GetEggMoves(s, f).ToArray());
+        static Game RubySapphire(GameVersion version) => Classic(version, EntityContext.Gen3, 386,
+            PersonalTable.RS.IsPresentInGame, PersonalTable.RS.GetFormEntry, () => new PK3(),
+            LearnSource3RS.Instance.GetLearnset, (r, pk, evo, t) => LearnSource3RS.Instance.GetAllMoves(r, pk, evo, t),
+            (s, f) => LearnSource3RS.Instance.GetEggMoves(s, f).ToArray());
+        static Game DiamondPearl(GameVersion version) => Classic(version, EntityContext.Gen4, 493,
+            PersonalTable.DP.IsPresentInGame, PersonalTable.DP.GetFormEntry, () => new PK4(),
+            LearnSource4DP.Instance.GetLearnset, (r, pk, evo, t) => LearnSource4DP.Instance.GetAllMoves(r, pk, evo, t),
+            (s, f) => LearnSource4DP.Instance.GetEggMoves(s, f).ToArray());
+        static Game HeartGold(GameVersion version) => Classic(version, EntityContext.Gen4, 493,
+            PersonalTable.HGSS.IsPresentInGame, PersonalTable.HGSS.GetFormEntry, () => new PK4(),
+            LearnSource4HGSS.Instance.GetLearnset, (r, pk, evo, t) => LearnSource4HGSS.Instance.GetAllMoves(r, pk, evo, t),
+            (s, f) => LearnSource4HGSS.Instance.GetEggMoves(s, f).ToArray());
+        static Game BlackWhite(GameVersion version) => Classic(version, EntityContext.Gen5, 649,
+            PersonalTable.BW.IsPresentInGame, PersonalTable.BW.GetFormEntry, () => new PK5(),
+            LearnSource5BW.Instance.GetLearnset, (r, pk, evo, t) => LearnSource5BW.Instance.GetAllMoves(r, pk, evo, t),
+            (s, f) => LearnSource5BW.Instance.GetEggMoves(s, f).ToArray());
+        static Game Black2White2(GameVersion version) => Classic(version, EntityContext.Gen5, 649,
+            PersonalTable.B2W2.IsPresentInGame, PersonalTable.B2W2.GetFormEntry, () => new PK5(),
+            LearnSource5B2W2.Instance.GetLearnset, (r, pk, evo, t) => LearnSource5B2W2.Instance.GetAllMoves(r, pk, evo, t),
+            (s, f) => LearnSource5B2W2.Instance.GetEggMoves(s, f).ToArray());
+        static Game XY(GameVersion version) => Classic(version, EntityContext.Gen6, 721,
+            PersonalTable.XY.IsPresentInGame, PersonalTable.XY.GetFormEntry, () => new PK6(),
+            LearnSource6XY.Instance.GetLearnset, (r, pk, evo, t) => LearnSource6XY.Instance.GetAllMoves(r, pk, evo, t),
+            (s, f) => LearnSource6XY.Instance.GetEggMoves(s, f).ToArray());
+        static Game OmegaAlpha(GameVersion version) => Classic(version, EntityContext.Gen6, 721,
+            PersonalTable.AO.IsPresentInGame, PersonalTable.AO.GetFormEntry, () => new PK6(),
+            LearnSource6AO.Instance.GetLearnset, (r, pk, evo, t) => LearnSource6AO.Instance.GetAllMoves(r, pk, evo, t),
+            (s, f) => LearnSource6AO.Instance.GetEggMoves(s, f).ToArray());
+        static Game SunMoon(GameVersion version) => Classic(version, EntityContext.Gen7, 802,
+            PersonalTable.SM.IsPresentInGame, PersonalTable.SM.GetFormEntry, () => new PK7(),
+            LearnSource7SM.Instance.GetLearnset, (r, pk, evo, t) => LearnSource7SM.Instance.GetAllMoves(r, pk, evo, t),
+            (s, f) => LearnSource7SM.Instance.GetEggMoves(s, f).ToArray());
+        static Game UltraSunMoon(GameVersion version) => Classic(version, EntityContext.Gen7, 807,
+            PersonalTable.USUM.IsPresentInGame, PersonalTable.USUM.GetFormEntry, () => new PK7(),
+            LearnSource7USUM.Instance.GetLearnset, (r, pk, evo, t) => LearnSource7USUM.Instance.GetAllMoves(r, pk, evo, t),
+            (s, f) => LearnSource7USUM.Instance.GetEggMoves(s, f).ToArray());
+
         static Game LetsGo(GameVersion version) => new(
             version,
             EntityContext.Gen7b,
@@ -272,8 +368,55 @@ public static class DexReader
             (species, form) => LearnSource9SV.Instance.GetEggMoves(species, form).ToArray(),
             HasAbilities: true);
 
+        // Do mais antigo ao mais novo: sem a espécie no jogo pedido, o painel mostra o último que a tem.
         return new Dictionary<string, Game>
         {
+            ["rd"] = RedBlue(GameVersion.RD),
+            // O Blue de fora do Japão tem os encontros do Green japonês.
+            ["bu"] = RedBlue(GameVersion.GN),
+            ["yw"] = Classic(GameVersion.YW, EntityContext.Gen1, 151,
+                PersonalTable.Y.IsPresentInGame, PersonalTable.Y.GetFormEntry, () => new PK1(),
+                LearnSource1YW.Instance.GetLearnset, (r, pk, evo, t) => LearnSource1YW.Instance.GetAllMoves(r, pk, evo, t), null),
+            ["gd"] = GoldSilver(GameVersion.GD),
+            ["si"] = GoldSilver(GameVersion.SI),
+            ["c"] = Classic(GameVersion.C, EntityContext.Gen2, 251,
+                PersonalTable.C.IsPresentInGame, PersonalTable.C.GetFormEntry, () => new PK2(),
+                LearnSource2C.Instance.GetLearnset, (r, pk, evo, t) => LearnSource2C.Instance.GetAllMoves(r, pk, evo, t),
+                (s, f) => LearnSource2C.Instance.GetEggMoves(s, f).ToArray()),
+            ["r"] = RubySapphire(GameVersion.R),
+            ["s"] = RubySapphire(GameVersion.S),
+            ["e"] = Classic(GameVersion.E, EntityContext.Gen3, 386,
+                PersonalTable.E.IsPresentInGame, PersonalTable.E.GetFormEntry, () => new PK3(),
+                LearnSource3E.Instance.GetLearnset, (r, pk, evo, t) => LearnSource3E.Instance.GetAllMoves(r, pk, evo, t),
+                (s, f) => LearnSource3E.Instance.GetEggMoves(s, f).ToArray()),
+            ["fr"] = Classic(GameVersion.FR, EntityContext.Gen3, 386,
+                PersonalTable.FR.IsPresentInGame, PersonalTable.FR.GetFormEntry, () => new PK3(),
+                LearnSource3FR.Instance.GetLearnset, (r, pk, evo, t) => LearnSource3FR.Instance.GetAllMoves(r, pk, evo, t),
+                (s, f) => LearnSource3FR.Instance.GetEggMoves(s, f).ToArray()),
+            ["lg"] = Classic(GameVersion.LG, EntityContext.Gen3, 386,
+                PersonalTable.LG.IsPresentInGame, PersonalTable.LG.GetFormEntry, () => new PK3(),
+                LearnSource3LG.Instance.GetLearnset, (r, pk, evo, t) => LearnSource3LG.Instance.GetAllMoves(r, pk, evo, t),
+                (s, f) => LearnSource3LG.Instance.GetEggMoves(s, f).ToArray()),
+            ["d"] = DiamondPearl(GameVersion.D),
+            ["p"] = DiamondPearl(GameVersion.P),
+            ["pt"] = Classic(GameVersion.Pt, EntityContext.Gen4, 493,
+                PersonalTable.Pt.IsPresentInGame, PersonalTable.Pt.GetFormEntry, () => new PK4(),
+                LearnSource4Pt.Instance.GetLearnset, (r, pk, evo, t) => LearnSource4Pt.Instance.GetAllMoves(r, pk, evo, t),
+                (s, f) => LearnSource4Pt.Instance.GetEggMoves(s, f).ToArray()),
+            ["hg"] = HeartGold(GameVersion.HG),
+            ["ss"] = HeartGold(GameVersion.SS),
+            ["b"] = BlackWhite(GameVersion.B),
+            ["w"] = BlackWhite(GameVersion.W),
+            ["b2"] = Black2White2(GameVersion.B2),
+            ["w2"] = Black2White2(GameVersion.W2),
+            ["x"] = XY(GameVersion.X),
+            ["y"] = XY(GameVersion.Y),
+            ["or"] = OmegaAlpha(GameVersion.OR),
+            ["as"] = OmegaAlpha(GameVersion.AS),
+            ["sn"] = SunMoon(GameVersion.SN),
+            ["mn"] = SunMoon(GameVersion.MN),
+            ["us"] = UltraSunMoon(GameVersion.US),
+            ["um"] = UltraSunMoon(GameVersion.UM),
             ["gp"] = LetsGo(GameVersion.GP),
             ["ge"] = LetsGo(GameVersion.GE),
             ["sw"] = SwordShield(GameVersion.SW),

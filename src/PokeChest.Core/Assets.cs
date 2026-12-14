@@ -16,12 +16,18 @@ public sealed partial class Assets(string folder, string webRoot) : IDisposable
     private const int LastSpecies = 1025;
     private const int Parallel = 8;
     private const string Sprites = "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites";
-    private const string Csv = "https://raw.githubusercontent.com/PokeAPI/pokeapi/master/data/v2/csv";
+    internal const string Csv = "https://raw.githubusercontent.com/PokeAPI/pokeapi/master/data/v2/csv";
     private const string Gigantamax = "https://raw.githubusercontent.com/msikma/pokesprite/master/misc/special-attribute/gigantamax-icon.png";
     private const string English = "9";
 
-    private static readonly Dictionary<string, string> Games = new()
+    internal static readonly Dictionary<string, string> Games = new()
     {
+        ["red"] = "rd", ["blue"] = "bu", ["yellow"] = "yw", ["gold"] = "gd", ["silver"] = "si", ["crystal"] = "c",
+        ["ruby"] = "r", ["sapphire"] = "s", ["emerald"] = "e", ["firered"] = "fr", ["leafgreen"] = "lg",
+        ["diamond"] = "d", ["pearl"] = "p", ["platinum"] = "pt", ["heartgold"] = "hg", ["soulsilver"] = "ss",
+        ["black"] = "b", ["white"] = "w", ["black-2"] = "b2", ["white-2"] = "w2",
+        ["x"] = "x", ["y"] = "y", ["omega-ruby"] = "or", ["alpha-sapphire"] = "as",
+        ["sun"] = "sn", ["moon"] = "mn", ["ultra-sun"] = "us", ["ultra-moon"] = "um",
         ["lets-go-pikachu"] = "gp", ["lets-go-eevee"] = "ge", ["sword"] = "sw", ["shield"] = "sh",
         ["brilliant-diamond"] = "bd", ["shining-pearl"] = "sp", ["legends-arceus"] = "pla",
         ["scarlet"] = "sl", ["violet"] = "vl", ["legends-za"] = "za",
@@ -206,11 +212,11 @@ public sealed partial class Assets(string folder, string webRoot) : IDisposable
         return texts;
     }
 
-    private static int Number(string value) => int.TryParse(value, out var number) ? number : 0;
+    internal static int Number(string value) => int.TryParse(value, out var number) ? number : 0;
 
-    private static string Clean(string text) => Spaces().Replace(text, " ").Trim();
+    internal static string Clean(string text) => Spaces().Replace(text, " ").Trim();
 
-    private static async Task<List<Dictionary<string, string>>> Table(HttpClient http, string name, CancellationToken cancel)
+    internal static async Task<List<Dictionary<string, string>>> Table(HttpClient http, string name, CancellationToken cancel)
     {
         var rows = Parse(await http.GetStringAsync($"{Csv}/{name}.csv", cancel));
         var header = rows[0];

@@ -14,7 +14,7 @@ internal sealed class SaveImport(PhotinoWindow window, SaveLibrary library, Json
 
     public void AddFiles()
     {
-        var paths = window.ShowOpenFile("Escolha os saves (main, SaveData.bin ou .zip do JKSV)", multiSelect: true);
+        var paths = window.ShowOpenFile("Escolha os saves (main, SaveData.bin, .sav, .dsv ou .zip do JKSV)", multiSelect: true);
         var rejected = paths
             .Where(path => !string.IsNullOrEmpty(path) && !library.Add(path))
             .Select(Path.GetFileName)

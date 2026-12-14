@@ -6,7 +6,7 @@ public static class SaveScanner
 {
     private const int MaxFiles = 3000;
 
-    /// <summary>Saves de Switch encontrados na pasta e nas subpastas, do mais novo ao mais antigo.</summary>
+    /// <summary>Saves encontrados na pasta e nas subpastas, do mais novo ao mais antigo.</summary>
     public static IReadOnlyList<Candidate> Scan(string folder, IReadOnlySet<string> added)
     {
         var options = new EnumerationOptions
@@ -18,13 +18,24 @@ public static class SaveScanner
         };
 
         return Directory.EnumerateFiles(folder, "*", options)
-            .Where(path => SaveContainer.IsZip(path)
-                || SaveContainer.SaveNames.Contains(System.IO.Path.GetFileName(path), StringComparer.OrdinalIgnoreCase))
+            .Where(path => SaveContainer.IsCandidate(path, SafeLength(path)))
             .Take(MaxFiles)
             .Select(path => Read(path, added))
             .OfType<Candidate>()
             .OrderByDescending(candidate => candidate.Modified)
             .ToList();
+    }
+
+    private static long SafeLength(string path)
+    {
+        try
+        {
+            return new FileInfo(path).Length;
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            return long.MaxValue;
+        }
     }
 
     private static Candidate? Read(string path, IReadOnlySet<string> added)

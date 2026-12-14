@@ -2,7 +2,8 @@ using System.Text.Json;
 
 namespace PokeChest.Core;
 
-public sealed record Settings(bool PokemonMode = false, bool Animations = true, bool CloseToTray = true, bool DesktopOnly = true, bool StartWithSystem = false);
+public sealed record Settings(bool PokemonMode = false, bool Animations = true, bool CloseToTray = true, bool DesktopOnly = true, bool StartWithSystem = false,
+    string Language = "en");
 
 /// <summary>
 /// Preferências num arquivo. Não dá para usar o armazenamento do navegador:

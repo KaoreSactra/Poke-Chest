@@ -17,9 +17,23 @@ internal sealed record Stored(int Box, int Slot, string Format, byte[] Data, str
             nameof(PA8) => new PA8(data),
             nameof(PK9) => new PK9(data),
             nameof(PA9) => new PA9(data),
+            // Jogos antigos: o PKHeX reconhece o formato pelo tamanho; o contexto desempata (PK1 x PK2, PK6 x PK7).
+            _ when Contexts.TryGetValue(Format, out var context)
+                && EntityFormat.GetFromBytes(data, context) is { } pk && pk.GetType().Name == Format => pk,
             _ => throw new MoveException($"Formato desconhecido no cofre: {Format}."),
         };
     }
+
+    private static readonly Dictionary<string, EntityContext> Contexts = new()
+    {
+        [nameof(PK1)] = EntityContext.Gen1,
+        [nameof(PK2)] = EntityContext.Gen2,
+        [nameof(PK3)] = EntityContext.Gen3,
+        [nameof(PK4)] = EntityContext.Gen4,
+        [nameof(PK5)] = EntityContext.Gen5,
+        [nameof(PK6)] = EntityContext.Gen6,
+        [nameof(PK7)] = EntityContext.Gen7,
+    };
 }
 
 /// <summary>O cofre do app, num arquivo JSON gravado de forma atômica, com a versão anterior ao lado.</summary>

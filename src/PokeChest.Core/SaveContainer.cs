@@ -7,7 +7,22 @@ public static class SaveContainer
 {
     public const long MaxBytes = 64 * 1024 * 1024;
 
+    /// <summary>Nomes dos saves de Switch (JKSV) e de 3DS (Checkpoint/JKSM).</summary>
     public static readonly string[] SaveNames = ["main", "SaveData.bin", "savedata.bin"];
+
+    /// <summary>Extensões de saves de emulador e de backup dos jogos de GB, GBA e DS.</summary>
+    public static readonly string[] OldExtensions = [".sav", ".dsv", ".srm", ".sa1", ".fla", ".bin", ".dat", ".raw"];
+
+    /// <summary>Saves de GB, GBA, DS e 3DS têm no máximo alguns MB.</summary>
+    public const long MaxOldBytes = 4 * 1024 * 1024;
+
+    /// <summary>Pode ser um save, pelo nome; quem confirma é o PKHeX ao abrir.</summary>
+    public static bool IsCandidate(string path, long length)
+    {
+        var name = Path.GetFileName(path);
+        if (IsZip(path) || SaveNames.Contains(name, StringComparer.OrdinalIgnoreCase)) return true;
+        return length <= MaxOldBytes && OldExtensions.Contains(Path.GetExtension(path), StringComparer.OrdinalIgnoreCase);
+    }
 
     public static bool IsZip(string path) => path.EndsWith(".zip", StringComparison.OrdinalIgnoreCase);
 

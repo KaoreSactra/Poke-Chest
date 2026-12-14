@@ -96,6 +96,13 @@ internal static class WindowsShell
 
     public static void HideWindow(IntPtr window) => ShowWindow(window, Hide);
 
+    /// <summary>
+    /// Move sem ativar. O MoveTo do Photino não passa SWP_NOACTIVATE: movida a cada tique, a janela
+    /// roubava a ativação da principal, e um select aberto lá fechava na hora.
+    /// </summary>
+    public static void MoveQuietly(IntPtr window, int x, int y) =>
+        SetWindowPos(window, IntPtr.Zero, x, y, 0, 0, NoSize | NoZOrder | NoActivate);
+
     public static void ShowAndFocus(IntPtr window)
     {
         ShowWindow(window, Show);

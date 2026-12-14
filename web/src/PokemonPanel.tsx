@@ -1,7 +1,7 @@
 import { useEffect, useState, type CSSProperties } from "react";
 import { readPokemon, type PokemonDetails, type SlotRef } from "./api";
 import { Block, Radar, Rows } from "./blocks";
-import { readExtra, type Extra } from "./dexData";
+import { useExtra, type Extra } from "./dexData";
 import { Habitat } from "./Habitat";
 import { Icon, TypeChip } from "./icons";
 import { typeColor, useTheme } from "./theme";
@@ -15,13 +15,9 @@ type Props = { at: SlotRef; hash: string; revision: number; onClose: () => void 
 /** Os dados de um exemplar que está numa box, no time ou no cofre. */
 export function PokemonPanel({ at, hash, revision, onClose }: Props) {
   const [details, setDetails] = useState<PokemonDetails | null>(null);
-  const [extra, setExtra] = useState<Extra | null>(null);
+  const extra = useExtra();
   const [error, setError] = useState("");
   const { place, box, slot } = at;
-
-  useEffect(() => {
-    readExtra().then(setExtra);
-  }, []);
 
   useEffect(() => {
     let active = true;
@@ -68,7 +64,7 @@ export function PokemonPanel({ at, hash, revision, onClose }: Props) {
       <div className="panel-body">
       {error && <p role="alert">{error}</p>}
       {!details && !error && <p>Carregando…</p>}
-      {details && <Details details={details} extra={extra} />}
+      {details && <Details details={details} extra={extra ?? null} />}
       </div>
     </aside>
   );

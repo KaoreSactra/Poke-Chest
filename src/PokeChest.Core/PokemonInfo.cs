@@ -27,6 +27,14 @@ public sealed record PokemonInfo(
 
     internal static string HashOf(PKM pk) => Convert.ToHexString(SHA256.HashData(StoredBytes(pk)))[..16];
 
-    /// <summary>Os bytes de box (descriptografados), no formato do jogo.</summary>
-    internal static byte[] StoredBytes(PKM pk) => pk.Data[..pk.SIZE_STORED].ToArray();
+    /// <summary>
+    /// Os bytes de box (descriptografados), no formato do jogo. Nos jogos de GB o nome e o treinador ficam
+    /// fora dos dados do Pokémon: este formato os inclui, e o PKHeX lê de volta pelo tamanho.
+    /// </summary>
+    internal static byte[] StoredBytes(PKM pk)
+    {
+        var bytes = new byte[pk.SIZE_STORED];
+        pk.WriteDecryptedDataStored(bytes);
+        return bytes;
+    }
 }

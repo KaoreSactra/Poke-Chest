@@ -35,7 +35,22 @@ button, input, select { font: inherit; color: inherit; }
 button { border: 0; background: none; padding: 0; cursor: pointer; }
 button:disabled { opacity: 0.35; cursor: default; }
 select, input[type="search"] { padding: 0.45rem 0.9rem; border: 1px solid var(--line); border-radius: 99px; background: var(--chapa); min-height: 2.25rem; }
-option { background: var(--chapa); }
+/* Menus de seleção. Onde o Chromium deixa (WebView2 135+), o menu inteiro segue o tema; nos demais, só as cores. */
+option { background: var(--chapa); color: var(--texto); font: 0.9rem Outfit, "Segoe UI", sans-serif; letter-spacing: 0; text-transform: none; }
+option:disabled { color: #ffffff38; }
+optgroup { background: var(--noite); color: var(--ouro); font: 700 0.66rem var(--titulo); letter-spacing: 0.08em; text-transform: uppercase; }
+@supports (appearance: base-select) {
+  select, ::picker(select) { appearance: base-select; }
+  ::picker(select) { margin-top: 6px; padding: 6px; max-height: min(60vh, 420px); border: 1px solid var(--line); border-radius: 16px; background: var(--chapa); box-shadow: 0 18px 40px #000a; scrollbar-width: thin; scrollbar-color: #ffffff2b transparent; }
+  select::picker-icon { color: var(--suave); transition: rotate 0.2s; }
+  select:open::picker-icon { rotate: 180deg; }
+  optgroup { padding: 10px 10px 2px; background: transparent; }
+  optgroup + optgroup { margin-top: 4px; border-top: 1px solid var(--line); }
+  option { padding: 6px 10px; border-radius: 10px; background: transparent; }
+  option::checkmark { display: none; }
+  option:not(:disabled):hover, option:focus-visible { background: #ffffff12; outline: none; }
+  option:checked { background: color-mix(in oklab, var(--ouro) 20%, transparent); color: var(--ouro); }
+}
 :focus-visible { outline: 2px solid var(--ouro); outline-offset: 2px; }
 h1, h2, h3 { font-family: var(--titulo); margin: 0; }
 h1 { font-size: 1.15rem; }
@@ -96,12 +111,14 @@ main { flex: 1; min-width: 0; min-height: 0; overflow-y: auto; scrollbar-width: 
 .carta { --mx: 50%; --my: 50%; --rx: 0deg; --ry: 0deg; position: relative; overflow: hidden; flex: 1; min-width: 0; height: 180px; display: grid; justify-items: center; align-content: end; padding: 0 6px 10px; border-radius: 22px; border: 1px solid color-mix(in oklab, var(--a) 40%, transparent); background: linear-gradient(165deg, color-mix(in oklab, var(--a) 44%, #161722), color-mix(in oklab, var(--b) 16%, #13141d) 70%); transform: rotateX(var(--rx)) rotateY(var(--ry)); transition: transform 0.18s ease-out, box-shadow 0.25s; }
 .carta::before { content: attr(data-n); position: absolute; top: -4px; left: 8px; font: 800 1.9rem var(--titulo); color: #ffffff12; }
 .carta::after { content: ""; position: absolute; inset: 0; opacity: 0; pointer-events: none; transition: opacity 0.25s; mix-blend-mode: screen; background: radial-gradient(140px at var(--mx) var(--my), #ffffff55, transparent 60%), conic-gradient(from 0deg at var(--mx) var(--my), #ff6ec733, #6ee7ff33, #f4c56233, #9cff6e33, #ff6ec733); }
-.carta:hover { box-shadow: 0 14px 30px color-mix(in oklab, var(--a) 40%, transparent); }
-.carta:hover::after { opacity: 0.8; }
+/* Hover no <li>, que não gira: no card girado o cursor perto da borda saía e entrava sem parar. */
+.dex li { cursor: pointer; }
+.dex li:hover .carta { box-shadow: 0 14px 30px color-mix(in oklab, var(--a) 40%, transparent); }
+.dex li:hover .carta::after { opacity: 0.8; }
 .carta[aria-pressed="true"] { border: 2px solid var(--ouro); }
 .carta strong { max-width: 100%; font: 500 0.78rem var(--titulo); overflow-wrap: anywhere; text-align: center; }
 .carta .sprite { margin-bottom: -6px; filter: drop-shadow(0 8px 4px #0007); transition: transform 0.3s var(--mola); }
-.carta:hover .sprite { transform: translateY(-8px) scale(1.14); }
+.dex li:hover .carta .sprite { transform: translateY(-8px) scale(1.14); }
 .pontos { display: flex; gap: 5px; margin-top: 6px; }
 /* Etiqueta quadrada com contorno e luz em cima, como num jogo de portátil. */
 .pontos > span { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 6px; background: var(--c); border: 2px solid color-mix(in oklab, var(--c) 45%, #000); box-shadow: inset 0 2px #ffffff55, inset 0 -3px #0000003d, 0 2px #0006; }

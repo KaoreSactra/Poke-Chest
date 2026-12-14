@@ -1,5 +1,5 @@
 import { useEffect, useState, type CSSProperties } from "react";
-import { GAMES, readDexEntry, readExtra, type DexDetails, type DexEntry, type Extra, type Pick } from "./dexData";
+import { GAME_GROUPS, GAMES, readDexEntry, useExtra, type DexDetails, type DexEntry, type Extra, type Pick } from "./dexData";
 import { AboutTab, EvolutionTab, MovesTab, StatsTab } from "./DexTabs";
 import { Habitat } from "./Habitat";
 import { Icon, type IconName } from "./icons";
@@ -20,13 +20,9 @@ type Props = {
 export function DexPanel({ look, pick, game, onGame, onSelect, onClose }: Props) {
   const [tab, setTab] = useState<Tab>("Sobre");
   const [entry, setEntry] = useState<DexEntry | null>(null);
-  const [extra, setExtra] = useState<Extra | null | undefined>(undefined);
+  const extra = useExtra();
   const [error, setError] = useState("");
   const { number, form, tag } = pick;
-
-  useEffect(() => {
-    readExtra().then(setExtra);
-  }, []);
 
   useEffect(() => {
     const request = new AbortController();
@@ -49,14 +45,24 @@ export function DexPanel({ look, pick, game, onGame, onSelect, onClose }: Props)
   const types = entry?.details?.types;
   useTheme(types);
 
+  // Modo Pokémon: não visto fica sem ficha; visto mostra só o básico, sem atributos, golpes e evolução.
+  const unknown = look(pick.key) === "silhouette";
+  const locked = look(pick.key) === "gray";
+  const tabs = locked ? TABS.filter(([name]) => name === "Sobre" || name === "Jornada") : TABS;
+  const shown = tabs.some(([name]) => name === tab) ? tab : "Sobre";
+
   return (
     <aside className="panel" aria-label="Detalhes do Pokémon">
       <div className="panel-head">
         <select value={entry?.game ?? game} onChange={(event) => onGame(event.target.value)} aria-label="Versão do jogo">
-          {GAMES.map(([key, label]) => (
-            <option key={key} value={key} disabled={entry ? !entry.games.includes(key) : false}>
-              {label}
-            </option>
+          {GAME_GROUPS.map(([group, games]) => (
+            <optgroup key={group} label={group}>
+              {games.map(([key, label]) => (
+                <option key={key} value={key} disabled={entry ? !entry.games.includes(key) : false}>
+                  {label}
+                </option>
+              ))}
+            </optgroup>
           ))}
         </select>
         <button onClick={onClose} aria-label="Fechar painel">
@@ -67,34 +73,37 @@ export function DexPanel({ look, pick, game, onGame, onSelect, onClose }: Props)
       <Habitat
         number={number}
         tag={tag}
-        name={entry?.species.name ?? ""}
+        name={unknown ? "???" : (entry?.species.name ?? "")}
         types={types ?? entry?.species.types ?? []}
-        look={entry ? look(entry.species.key) : ""}
+        look={look(pick.key)}
       />
 
       <div className="panel-body">
-      {error && <p role="alert">{error}</p>}
-      {!entry && !error && <p>Carregando…</p>}
-      {entry && !entry.details && <p>Nenhum dos jogos de Switch tem este Pokémon.</p>}
-      {entry?.details && entry.game !== game && (
+      {unknown && <p className="note">Sem registro. Encontre este Pokémon para preencher a ficha.</p>}
+      {!unknown && error && <p role="alert">{error}</p>}
+      {!unknown && !entry && !error && <p>Carregando…</p>}
+      {!unknown && entry && !entry.details && <p>Nenhum dos jogos principais tem este Pokémon.</p>}
+      {locked && entry?.details && <p className="note">Visto. Capture para registrar atributos, golpes e evolução.</p>}
+      {!unknown && entry?.details && entry.game !== game && (
         <p className="note">
           Não existe em {GAMES.find(([key]) => key === game)?.[1]}; mostrando outra versão.
         </p>
       )}
 
-      {entry?.details && (
+      {!unknown && entry?.details && (
         <>
           <nav className="tabs">
-            <i style={{ "--aba": TABS.findIndex(([name]) => name === tab) } as CSSProperties} />
-            {TABS.map(([name, icon]) => (
-              <button key={name} aria-current={tab === name ? "page" : undefined} onClick={() => setTab(name)}>
+            <i style={{ "--aba": tabs.findIndex(([name]) => name === shown) } as CSSProperties} />
+            {tabs.map(([name, icon]) => (
+              <button key={name} aria-current={shown === name ? "page" : undefined} onClick={() => setTab(name)}>
                 <Icon name={icon} />
                 {name}
               </button>
             ))}
           </nav>
           <Content
-            tab={tab}
+            tab={shown}
+            locked={locked}
             details={entry.details}
             extra={extra ?? null}
             number={number}
@@ -113,6 +122,7 @@ export function DexPanel({ look, pick, game, onGame, onSelect, onClose }: Props)
 
 type ContentProps = {
   tab: Tab;
+  locked: boolean;
   details: DexDetails;
   extra: Extra | null;
   number: number;
@@ -122,14 +132,14 @@ type ContentProps = {
   look: (key: string) => string;
 };
 
-function Content({ tab, details, extra, number, tag, game, onSelect, look }: ContentProps) {
+function Content({ tab, locked, details, extra, number, tag, game, onSelect, look }: ContentProps) {
   switch (tab) {
     case "Sobre":
       return <AboutTab details={details} extra={extra} number={number} tag={tag} game={game} />;
     case "Atributos":
       return <StatsTab details={details} number={number} game={game} />;
     case "Jornada":
-      return <EvolutionTab details={details} onSelect={onSelect} look={look} />;
+      return <EvolutionTab details={details} onSelect={onSelect} look={look} showLine={!locked} />;
     case "Golpes":
       return <MovesTab details={details} extra={extra} />;
   }

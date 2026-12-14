@@ -22,10 +22,11 @@ const FILTERS: [Filter, string, string, IconName][] = [
 ];
 
 /** Inclinação e brilho da carta seguem o ponteiro. */
-function tilt(event: PointerEvent<HTMLButtonElement>) {
-  if (!motionOn()) return;
-  const card = event.currentTarget;
-  const box = card.getBoundingClientRect();
+// Medido no <li>, que fica parado: medir no próprio card girado fazia a inclinação oscilar.
+function tilt(event: PointerEvent<HTMLLIElement>) {
+  const card = event.currentTarget.firstElementChild as HTMLElement | null;
+  if (!motionOn() || !card) return;
+  const box = event.currentTarget.getBoundingClientRect();
   const x = (event.clientX - box.x) / box.width;
   const y = (event.clientY - box.y) / box.height;
   card.style.setProperty("--mx", `${x * 100}%`);
@@ -34,9 +35,10 @@ function tilt(event: PointerEvent<HTMLButtonElement>) {
   card.style.setProperty("--ry", `${(x - 0.5) * 16}deg`);
 }
 
-function untilt(event: PointerEvent<HTMLButtonElement>) {
-  event.currentTarget.style.removeProperty("--rx");
-  event.currentTarget.style.removeProperty("--ry");
+function untilt(event: PointerEvent<HTMLLIElement>) {
+  const card = event.currentTarget.firstElementChild as HTMLElement | null;
+  card?.style.removeProperty("--rx");
+  card?.style.removeProperty("--ry");
 }
 
 type Props = { look: (key: string) => string; progress: Progress | null; selected: Pick | null; onSelect: (pick: Pick) => void };
@@ -158,6 +160,10 @@ export function Dex({ look, progress, selected, onSelect }: Props) {
             // Só as primeiras cartas entram em cascata.
             className={[look(key), index < 24 ? "entra" : ""].join(" ")}
             style={{ "--i": index } as CSSProperties}
+            onPointerMove={tilt}
+            onPointerLeave={untilt}
+            // A borda do <li> que o card girado deixa descoberta também seleciona.
+            onClick={(event) => event.target === event.currentTarget && onSelect({ number, form, tag, key })}
           >
             <button
               className={`carta e${level(key)}`}
@@ -165,9 +171,7 @@ export function Dex({ look, progress, selected, onSelect }: Props) {
               style={{ "--a": typeColor(types[0]), "--b": typeColor(types[1] ?? types[0]) } as CSSProperties}
               aria-pressed={selected?.number === number && selected.form === form}
               title={look(key) === "silhouette" ? "Ainda não visto" : `${name} · ${status[level(key)]}`}
-              onClick={() => onSelect({ number, form, tag })}
-              onPointerMove={tilt}
-              onPointerLeave={untilt}
+              onClick={() => onSelect({ number, form, tag, key })}
             >
               {level(key) > 0 && (
                 <span className="joia">

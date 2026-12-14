@@ -134,7 +134,7 @@ export async function removeSave(id: string) {
   if (!response.ok) throw new Error(`Falha ao remover (${response.status}).`);
 }
 
-export type Settings = { pokemonMode: boolean; animations: boolean; closeToTray: boolean; desktopOnly: boolean; startWithSystem: boolean };
+export type Settings = { pokemonMode: boolean; animations: boolean; closeToTray: boolean; desktopOnly: boolean; startWithSystem: boolean; language: string };
 
 export const readSettings = () => get<Settings>("/api/settings");
 

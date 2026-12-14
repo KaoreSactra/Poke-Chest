@@ -81,7 +81,7 @@ export function ConsoleSettings({ consoles, links, status, saveName, reload }: P
                   <li key={link.id} className="vinculo">
                     <strong>{saveName(link.saveId) ?? link.folder}</strong>
                     <small>
-                      {link.folder} · {link.pattern ? `filtro ${link.pattern}` : "o .zip mais novo"}
+                      {link.folder} · {link.pattern ? `filtro ${link.pattern}` : "o save mais novo"}
                       {link.sendBack && ` · envia como ${link.uploadName || "PokeChest - {data}_{hora}.zip"}`}
                     </small>
                     <p className={`situacao ${current?.kind ?? ""}`}>{current?.message ?? "Aguardando…"}</p>

@@ -167,33 +167,35 @@ export function StatsTab({ details, number, game }: { details: DexDetails; numbe
   );
 }
 
-type EvolutionProps = { details: DexDetails; onSelect: (pick: Pick) => void; look: (key: string) => string };
+type EvolutionProps = { details: DexDetails; onSelect: (pick: Pick) => void; look: (key: string) => string; showLine?: boolean };
 
-export function EvolutionTab({ details, onSelect, look }: EvolutionProps) {
+export function EvolutionTab({ details, onSelect, look, showLine = true }: EvolutionProps) {
   const node = ({ number, form, tag, name, key }: DexSpecies) => (
-    <button className="evo" onClick={() => onSelect({ number, form, tag })}>
+    <button className="evo" onClick={() => onSelect({ number, form, tag, key })}>
       <Sprite number={number} tag={tag} look={look(key)} />
-      {name}
+      {look(key) === "silhouette" ? "???" : name}
     </button>
   );
 
   return (
     <>
-      <Block title="Linha evolutiva" icon="faisca">
-        {details.evolutions.length === 0 && <p>Não evolui.</p>}
-        <ul className="evolutions">
-          {details.evolutions.map((step) => (
-            <li key={`${step.from.key}>${step.to.key}`}>
-              {node(step.from)}
-              <span>
-                {step.how}
-                <i />
-              </span>
-              {node(step.to)}
-            </li>
-          ))}
-        </ul>
-      </Block>
+      {showLine && (
+        <Block title="Linha evolutiva" icon="faisca">
+          {details.evolutions.length === 0 && <p>Não evolui.</p>}
+          <ul className="evolutions">
+            {details.evolutions.map((step) => (
+              <li key={`${step.from.key}>${step.to.key}`}>
+                {node(step.from)}
+                <span>
+                  {step.how}
+                  <i />
+                </span>
+                {node(step.to)}
+              </li>
+            ))}
+          </ul>
+        </Block>
+      )}
 
       <Block title="Onde encontrar" icon="mapa">
         {details.places.length === 0 ? (

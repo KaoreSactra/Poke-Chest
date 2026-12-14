@@ -47,7 +47,7 @@ export function LinkForm({ consoleId, folder, initial, action, onSubmit, onCance
         Quais arquivos puxar
         <input
           value={options.pattern}
-          placeholder="vazio: o .zip mais novo · SYSAUTO*.zip · /^Gus.*\\.zip$/"
+          placeholder="vazio: o save mais novo (.zip, main, .sav…) · *.sav · /^Gus.*\\.zip$/"
           onChange={(event) => {
             setOptions({ ...options, pattern: event.target.value });
             setFiles(null);

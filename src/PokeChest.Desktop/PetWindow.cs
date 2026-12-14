@@ -23,7 +23,7 @@ internal sealed class PetWindow(PhotinoWindow main, MiniWindow mini, string url,
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
     private PhotinoWindow? window;
-    private Timer? timer;
+    private CancellationTokenSource? ticking;
     private double factor = 1;
     private double x, y, fall;
     private int target;
@@ -79,7 +79,23 @@ internal sealed class PetWindow(PhotinoWindow main, MiniWindow mini, string url,
         pet.Load(new Uri($"{url}/?pet=1&{query}"));
         pet.WaitForClose();
 
-        timer = new Timer(_ => Tick(pet), null, TickMs, TickMs);
+        StartTicking(pet);
+    }
+
+    /// <summary>
+    /// Um tique por vez, numa thread só. Com um Timer cada tique ocupava uma thread do pool presa no
+    /// Invoke; elas se acumulavam até o servidor local parar de responder.
+    /// </summary>
+    private void StartTicking(PhotinoWindow pet)
+    {
+        var stop = new CancellationTokenSource();
+        ticking = stop;
+        new Thread(() =>
+        {
+            while (!stop.Token.WaitHandle.WaitOne(TickMs))
+                Tick(pet);
+        })
+        { IsBackground = true, Name = "PokeChest: Pokémon de mesa" }.Start();
     }
 
     public void Toggle(double scale)
@@ -94,14 +110,21 @@ internal sealed class PetWindow(PhotinoWindow main, MiniWindow mini, string url,
         pet.Close();
     }
 
+    private static void Move(PhotinoWindow pet, int x, int y)
+    {
+        if (OperatingSystem.IsWindows()) WindowsShell.MoveQuietly(pet.WindowHandle, x, y);
+        else pet.MoveTo(x, y);
+    }
+
     private int Px(double css) => (int)Math.Round(css * factor);
 
     private double Floor(Rectangle area) => area.Bottom - Px(Side) + Px(FootGap);
 
     private void Stop()
     {
-        timer?.Dispose();
-        timer = null;
+        // Só cancela: a thread ainda lê o sinal ao acordar, então ele não é descartado aqui.
+        ticking?.Cancel();
+        ticking = null;
         window = null;
         held = false;
     }
@@ -126,7 +149,7 @@ internal sealed class PetWindow(PhotinoWindow main, MiniWindow mini, string url,
             case "move" when held:
                 x = grabbed.X + message.Dx * factor;
                 y = grabbed.Y + message.Dy * factor;
-                pet.MoveTo((int)x, (int)y);
+                Move(pet, (int)x, (int)y);
                 break;
             case "release":
                 held = false;
@@ -176,7 +199,7 @@ internal sealed class PetWindow(PhotinoWindow main, MiniWindow mini, string url,
 
                 x = Math.Clamp(x, area.Left, Math.Max(area.Left, limit));
                 var location = new Point((int)x, (int)y);
-                if (pet.Location != location) pet.MoveTo(location.X, location.Y);
+                if (pet.Location != location) Move(pet, location.X, location.Y);
 
                 if (sent != (walking, facing))
                 {

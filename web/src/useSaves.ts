@@ -29,7 +29,7 @@ export function useSaves() {
     const stop = onMessage((message) => {
       if (message.type !== "saves-changed") return;
       refresh().then(() => {
-        if (message.rejected.length) setError(`Não são saves de Switch: ${message.rejected.join(", ")}`);
+        if (message.rejected.length) setError(`Não são saves de Pokémon reconhecidos: ${message.rejected.join(", ")}`);
       });
     });
     return () => {

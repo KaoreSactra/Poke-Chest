@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { readDex, readOwned, readProgress, type DexSpecies, type Progress } from "./api";
-import { GAMES, readDexEntry, readExtra, type DexEntry, type Extra } from "./dexData";
+import { GAME_GROUPS, readDexEntry, useExtra, type DexEntry, type Extra } from "./dexData";
 import { Icon, Mark, TypeChip } from "./icons";
 import { Pixels, STATUS_PIXELS } from "./pixelIcons";
 import { Sprite } from "./Sprite";
@@ -57,13 +57,12 @@ export function MiniDex() {
   const [shiny, setShiny] = useState(false);
   const [game, setGame] = useState("sl");
   const [entry, setEntry] = useState<DexEntry | null>(null);
-  const [extra, setExtra] = useState<Extra | null>(null);
+  const extra = useExtra();
   const [error, setError] = useState("");
   const current = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     readDex().then(setSpecies, (cause) => setError(String(cause)));
-    readExtra().then(setExtra);
     const read = () => {
       readProgress().then(setProgress, (cause) => setError(String(cause)));
       readOwned().then(
@@ -111,7 +110,7 @@ export function MiniDex() {
     if (!selected || unknown) return;
     const request = new AbortController();
     setEntry(null);
-    readDexEntry({ number: selected.number, form: selected.form, tag: selected.tag }, game, request.signal).then(setEntry, (cause) => {
+    readDexEntry(selected, game, request.signal).then(setEntry, (cause) => {
       if (!request.signal.aborted) setError(String(cause));
     });
     return () => request.abort();
@@ -222,7 +221,7 @@ export function MiniDex() {
               ) : locked ? (
                 <p className="recado">Capture para registrar os dados.</p>
               ) : !details ? (
-                <p className="recado">{entry && !entry.details ? "Fora dos jogos de Switch." : "Lendo…"}</p>
+                <p className="recado">{entry && !entry.details ? "Fora dos jogos principais." : "Lendo…"}</p>
               ) : page === 1 ? (
                 <ul className="lista-visor">
                   {weaknesses(details.types).map(([factor, types]) => (
@@ -252,7 +251,7 @@ export function MiniDex() {
                         {ability.name}
                         {ability.hidden && " (oculta)"}
                       </b>
-                      <p>{extra?.abilityText?.[ability.id]}</p>
+                      <p>{extra?.abilityText?.[ability.id] ?? ""}</p>
                     </li>
                   )) ?? <li>Este jogo não usa habilidades.</li>}
                 </ul>
@@ -263,10 +262,14 @@ export function MiniDex() {
         <div className="legenda">
           <span>{PAGES[page]}</span>
           <select value={entry?.game ?? game} onChange={(event) => setGame(event.target.value)} aria-label="Versão do jogo">
-            {GAMES.map(([id, label]) => (
-              <option key={id} value={id}>
-                {label}
-              </option>
+            {GAME_GROUPS.map(([group, games]) => (
+              <optgroup key={group} label={group}>
+                {games.map(([id, label]) => (
+                  <option key={id} value={id}>
+                    {label}
+                  </option>
+                ))}
+              </optgroup>
             ))}
           </select>
         </div>

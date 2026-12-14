@@ -8,6 +8,12 @@ const BASE = "https://raw.githubusercontent.com/PokeAPI/pokeapi/master/data/v2/c
 const ENGLISH = "9";
 // Nome da versão na PokeAPI -> chave usada no app.
 const GAMES = {
+  red: "rd", blue: "bu", yellow: "yw", gold: "gd", silver: "si", crystal: "c",
+  ruby: "r", sapphire: "s", emerald: "e", firered: "fr", leafgreen: "lg",
+  diamond: "d", pearl: "p", platinum: "pt", heartgold: "hg", soulsilver: "ss",
+  black: "b", white: "w", "black-2": "b2", "white-2": "w2",
+  x: "x", y: "y", "omega-ruby": "or", "alpha-sapphire": "as",
+  sun: "sn", moon: "mn", "ultra-sun": "us", "ultra-moon": "um",
   "lets-go-pikachu": "gp", "lets-go-eevee": "ge", sword: "sw", shield: "sh",
   "brilliant-diamond": "bd", "shining-pearl": "sp", "legends-arceus": "pla",
   scarlet: "sl", violet: "vl", "legends-za": "za",
