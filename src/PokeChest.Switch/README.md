@@ -8,7 +8,9 @@ Homebrew do PokeChest que roda no próprio console. O que sai daqui aparece no a
 - Esta pasta é **GPL-2.0** (veja `LICENSE`), como o pkHouse. O app de PC (o resto do repositório) é GPLv3 e é um
   programa separado: os dois só conversam pela rede.
 - Código de terceiros incluído: quirc (ISC), qrcodegen de Project Nayuki (MIT), nlohmann/json (MIT).
-- As artes e os textos dos jogos (sprites, bolas, fitas, tipos, nomes) **não** estão no repositório.
+- As artes e os textos dos jogos (sprites, bolas, fitas, tipos, nomes) **não** estão no repositório. O `.nro` publicado
+  também não leva os sprites nem as descrições: o app baixa os sprites no primeiro uso para
+  `/switch/PokeChest/assets/` (do repositório do pkHouse, cerca de 10 MB) e as descrições da PokeAPI, uma a uma.
 
 ## Compilar
 Precisa do devkitPro com os pacotes:
@@ -34,6 +36,9 @@ make
 Gera `PokeChest.nro`. No cartão SD ele vai em `/switch/PokeChest/PokeChest.nro`: os dados (bancos, cards,
 backups) ficam nessa mesma pasta, e as configurações em `/config/PokeChest/`. Nada é compartilhado com uma
 instalação do pkHouse.
+
+Para publicar, use `scripts/release.ps1` (depois do `artes.ps1`): compila sem os sprites e as descrições
+(`source/assets.cpp` cuida do download). Um build normal leva as artes do `romfs` e não pergunta nada.
 
 O ícone (`icon.jpg`) sai do ícone do app de PC: `python src/PokeChest.Switch/scripts/icone.py`.
 

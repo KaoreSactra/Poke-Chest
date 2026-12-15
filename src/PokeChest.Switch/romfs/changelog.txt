@@ -5,7 +5,14 @@ Feito sobre o pkHouse 2.3.5, de Insektaure.
 
 - Nome, ícone e pastas próprios: sdmc:/switch/PokeChest/ e sdmc:/config/PokeChest/
 - Sem atualização automática
-- Sem a GTS online (o envio de Pokémon para o PC vai ficar no lugar dela)
+- Sem a GTS online, sem Pokémon misterioso e sem importar cartão
+- Visual do app de PC: cores, fontes, boxes e resumo tingidos pelo tipo
+- Pokédex do jogo e Pokédex geral, somando todos os saves e bancos
+- Jardins: os Pokémon da box passeando num cenário em pixel art
+- Conectar ao PC: este Switch vira um lugar nas Boxes do PokeChest do computador
+- Saves de GBA do emulador Tico, separados por perfil
+- Sprites animados no resumo e na Pokédex
+- Os sprites são baixados no primeiro uso
 - Bancos, cards e backups no mesmo formato do pkHouse
 
 O histórico anterior está nas releases do pkHouse: github.com/Insektaure/pkHouse

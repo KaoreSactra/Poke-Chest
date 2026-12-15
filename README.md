@@ -6,7 +6,8 @@
 
 <p align="center">
   Um cofre de Pokémon no estilo do HOME, que roda no seu computador.<br>
-  Pokédex, boxes, conversão entre os jogos (de Red/Blue a Z-A), saves direto do console e companhia na área de trabalho.
+  Pokédex, boxes, conversão entre os jogos (de Red/Blue a Z-A), saves direto do console e companhia na área de trabalho.<br>
+  Tem também uma versão para Nintendo Switch, que se conecta ao PC.
 </p>
 
 ![Pokédex com o painel de um Pokémon aberto](docs/prints/pokedex.png)
@@ -49,6 +50,19 @@
 - Depois de mover, envia um arquivo novo ao console, com o nome que você escolher.
 - Se o save mudou no console e no app, nada é sobrescrito sem você escolher.
 
+> **Servidor FTP recomendado: [jksv-ftp](https://github.com/KaoreSactra/jksv-ftp).** Ele roda em segundo plano no Switch
+> (Atmosphère), faz o backup dos saves sozinho no formato do JKSV e deixa pronto o `.zip` que o PokeChest baixa. Foi
+> ajustado junto com o PokeChest para não cair no meio das transferências. Outros servidores FTP também funcionam.
+
+### No Switch
+
+- App homebrew com boxes, bancos, Pokédex (do jogo e geral, somando todos os saves), jardins e resumo com sprites animados.
+- **Conectar ao PC:** o save aberto e todos os bancos do Switch aparecem nas Boxes do PC, e os Pokémon se movem nos dois
+  sentidos. Precisa dos dois na mesma rede.
+- Lê também saves de GBA do emulador Tico.
+- Feito sobre o [pkHouse](https://github.com/Insektaure/pkHouse), de Insektaure. Detalhes em
+  [`src/PokeChest.Switch`](src/PokeChest.Switch/README.md).
+
 <br clear="right">
 
 ## Baixar (Windows)
@@ -58,6 +72,15 @@
 3. Na primeira vez, clique em **Baixar agora**: o app busca os sprites e textos (cerca de 30 MB).
 
 O executável não é assinado, então o Windows pode pedir **Mais informações → Executar assim mesmo**.
+
+## Baixar (Nintendo Switch)
+
+Precisa de um console com Atmosphère.
+
+1. Pegue o `.zip` do Switch na [página de versões](https://github.com/KaoreSactra/Poke-Chest/releases/latest) e copie o
+   conteúdo para a raiz do cartão SD. O app fica em `/switch/PokeChest/PokeChest.nro`.
+2. Abra o hbmenu segurando **R** ao iniciar um jogo, para o app ter acesso aos saves. Pelo álbum, só os bancos abrem.
+3. Na primeira vez, escolha **Baixar agora** para buscar os sprites (cerca de 10 MB).
 
 ## Antes de usar
 
@@ -113,12 +136,15 @@ Na pasta `PokeChest` dos dados do usuário (no Windows, `%APPDATA%\PokeChest`):
 - `src/PokeChest.Core`: saves, cofre, conversão e FTP.
 - `src/PokeChest.Server`: API local, que só atende a própria máquina.
 - `src/PokeChest.Desktop`: janelas, bandeja e integração com o Windows.
+- `src/PokeChest.Switch`: o app do Switch (C++, libnx), sob a GPL-2.0.
+- `tools/PokeChest.DexPack`: gera os dados da Pokédex do Switch com o núcleo do PC.
 - `web`: interface em React.
 - `pixel-art`: o script que desenha os cenários dos jardins.
 
 ## Créditos e licença
 
 - [PKHeX](https://github.com/kwsch/PKHeX), que lê e grava os saves (GPLv3). Por isso, o PokeChest é distribuído sob a [GPLv3](LICENSE).
+- [pkHouse](https://github.com/Insektaure/pkHouse), de Insektaure (GPL-2.0), base do app do Switch.
 - O cliente FTP veio de um fork do [PKVault](https://github.com/Chnapy/PKVault) (GPLv3).
 - Sprites e dados da [PokeAPI](https://github.com/PokeAPI); símbolo de Gigantamax do [PokeSprite](https://github.com/msikma/pokesprite). Eles são baixados por você e não ficam no repositório.
 - Janelas com [Photino](https://www.tryphotino.io).

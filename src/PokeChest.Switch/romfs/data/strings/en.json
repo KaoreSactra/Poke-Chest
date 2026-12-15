@@ -733,5 +733,11 @@
     "pclink_save": "Save and connect",
     "pclink_save_title": "Save the changes first?",
     "pclink_save_body": "The PC saves every move on this console at once. Your unsaved changes are saved now, before connecting.",
-    "pclink_preparing": "Preparing the connection…"
+    "pclink_preparing": "Preparing the connection…",
+    "assets_title": "Download the sprites?",
+    "assets_body": "PokeChest comes without Nintendo's art. It downloads the sprites once (about 10 MB) and keeps them on the SD card. Descriptions and animations arrive as you use it.",
+    "assets_now": "Download now",
+    "assets_downloading": "Downloading the sprites…",
+    "assets_unpacking": "Saving the sprites on the SD card…",
+    "assets_failed": "The download did not finish ({0}). Check the internet connection and try again. Without the sprites, the boxes show no pictures."
 }

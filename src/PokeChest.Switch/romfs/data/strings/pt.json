@@ -733,5 +733,11 @@
     "pclink_save": "Salvar e conectar",
     "pclink_save_title": "Salvar as alterações antes?",
     "pclink_save_body": "O PC grava cada movimento neste console na hora. As suas alterações ainda não salvas são gravadas agora, antes de conectar.",
-    "pclink_preparing": "Preparando a conexão…"
+    "pclink_preparing": "Preparando a conexão…",
+    "assets_title": "Baixar os sprites?",
+    "assets_body": "O PokeChest vem sem as artes da Nintendo. Ele baixa os sprites uma vez (cerca de 10 MB) e guarda no cartão SD. As descrições e animações chegam conforme o uso.",
+    "assets_now": "Baixar agora",
+    "assets_downloading": "Baixando os sprites…",
+    "assets_unpacking": "Guardando os sprites no cartão SD…",
+    "assets_failed": "O download não terminou ({0}). Confira a internet e tente de novo. Sem os sprites, as boxes ficam sem imagens."
 }

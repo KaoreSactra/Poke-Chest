@@ -25,3 +25,5 @@ src/PokeChest.Switch/*.nacp
 src/PokeChest.Switch/*.elf
 src/PokeChest.Switch/romfs/dex/
 src/PokeChest.Switch/romfs/gardens/
+src/PokeChest.Switch/romfs-release/
+src/PokeChest.Switch/PokeChest/

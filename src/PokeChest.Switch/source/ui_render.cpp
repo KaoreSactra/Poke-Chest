@@ -1,4 +1,5 @@
 #include "ui.h"
+#include "assets.h"
 #include "ui_util.h"
 #include "i18n.h"
 #include "species_converter.h"
@@ -21,7 +22,7 @@ static SDL_Texture* loadSprite(const char* dir, uint16_t nationalId, uint8_t for
     if (form != 0) {
         std::snprintf(filename, sizeof(filename), "%03d-%d.png", nationalId, form);
         std::string path;
-        path = std::string("romfs:/") + dir + "/" + filename;
+        path = Assets::path(std::string(dir) + "/" + filename);
         SDL_Surface* surf = IMG_Load(path.c_str());
         if (surf) {
             SDL_Texture* tex = SDL_CreateTextureFromSurface(renderer, surf);
@@ -33,7 +34,7 @@ static SDL_Texture* loadSprite(const char* dir, uint16_t nationalId, uint8_t for
     // Fall back to base sprite (e.g. 019.png)
     std::snprintf(filename, sizeof(filename), "%03d.png", nationalId);
     std::string path;
-    path = std::string("romfs:/") + dir + "/" + filename;
+    path = Assets::path(std::string(dir) + "/" + filename);
     SDL_Surface* surf = IMG_Load(path.c_str());
     if (!surf) return nullptr;
     SDL_Texture* tex = SDL_CreateTextureFromSurface(renderer, surf);
@@ -112,7 +113,7 @@ SDL_Texture* UI::getRibbonSprite(const std::string& filename) {
         return it->second;
 
     std::string path;
-    path = "romfs:/ribbons/" + filename + ".png";
+    path = Assets::path("ribbons/" + filename + ".png");
     SDL_Texture* tex = IMG_LoadTexture(renderer_, path.c_str());
     ribbonSpriteCache_[filename] = tex; // cache even if null
     return tex;
@@ -124,7 +125,7 @@ SDL_Texture* UI::getBallSprite(uint8_t ballId) {
         return it->second;
 
     std::string path;
-    path = "romfs:/balls/_ball" + std::to_string(ballId) + ".png";
+    path = Assets::path("balls/_ball" + std::to_string(ballId) + ".png");
     SDL_Texture* tex = IMG_LoadTexture(renderer_, path.c_str());
     ballSpriteCache_[ballId] = tex;
     return tex;
@@ -138,7 +139,7 @@ SDL_Texture* UI::getTypeSprite(uint8_t typeId) {
     char filename[32];
     std::snprintf(filename, sizeof(filename), "type_icon_s_%02d.png", typeId);
     std::string path;
-    path = std::string("romfs:/types/") + filename;
+    path = Assets::path(std::string("types/") + filename);
     SDL_Texture* tex = IMG_LoadTexture(renderer_, path.c_str());
     typeSpriteCache_[typeId] = tex;
     return tex;

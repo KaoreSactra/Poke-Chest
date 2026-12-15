@@ -8,6 +8,7 @@
 // a aba; analógico direito rola o painel; X troca o filtro de situação, Y o de tipo; + busca; B volta.
 
 #include "ui.h"
+#include "assets.h"
 #include "ui_util.h"
 #include "i18n.h"
 #include "species_converter.h"
@@ -716,6 +717,14 @@ namespace {
 constexpr int SEC_PAD = 16, SEC_HEAD = 34, SEC_GAP = 10;
 }
 
+// Na versão publicada as descrições não vêm no app: chegam da internet, uma a uma, e ficam no SD.
+std::string UI::dexText(char kind, int id) {
+    bool pending = false;
+    const std::string text = Assets::text(kind, id, i18n::currentLang(), dexPack_.family, pending);
+    if (pending) animWanted_ = true;   // volta a perguntar no próximo quadro
+    return pending ? "\xe2\x80\xa6" : text;
+}
+
 int UI::drawDexTabAbout(const DexPack::Entry& e, int x, int y, int w) {
     const int top = y;
     TTF_Font* fHead = uiFont(15, true);
@@ -725,7 +734,8 @@ int UI::drawDexTabAbout(const DexPack::Entry& e, int x, int y, int w) {
     // Registro de campo.
     {
         const auto it = dexPack_.speciesText.find(e.species);
-        const std::string text = it != dexPack_.speciesText.end() ? it->second : i18n::get("dex_no_text");
+        std::string text = it != dexPack_.speciesText.end() ? it->second : dexText('s', e.species);
+        if (text.empty()) text = i18n::get("dex_no_text");
         const auto lines = wrapText(text, fBody, w - 2 * SEC_PAD, 12);
         const int h = SEC_HEAD + static_cast<int>(lines.size()) * 20 + SEC_PAD;
         fillRounded(x, y, w, h, 18, T().panelBg);
@@ -763,8 +773,9 @@ int UI::drawDexTabAbout(const DexPack::Entry& e, int x, int y, int w) {
         int h = SEC_HEAD;
         for (const auto& [id, hidden] : e.abilities) {
             Block b{AbilityName::get(id), hidden, {}};
-            if (const auto it = dexPack_.abilityText.find(id); it != dexPack_.abilityText.end())
-                b.lines = wrapText(it->second, fSmall, w - 2 * SEC_PAD - 24, 3);
+            const auto it = dexPack_.abilityText.find(id);
+            const std::string about = it != dexPack_.abilityText.end() ? it->second : dexText('a', id);
+            if (!about.empty()) b.lines = wrapText(about, fSmall, w - 2 * SEC_PAD - 24, 3);
             h += 14 + 20 + static_cast<int>(b.lines.size()) * 18 + 10 + 8;
             blocks.push_back(std::move(b));
         }

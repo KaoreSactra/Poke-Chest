@@ -297,6 +297,8 @@ private:
     void drawAnimSprite(int apiId, bool shiny, SDL_Texture* fallback, int cx, int cy, int size);
     int  apiIdOf(uint16_t species, uint8_t form);       // 0 quando a forma não tem sprite próprio
     void freeAnimCache();
+    void offerAssets();                                 // baixar as artes no primeiro uso (assets.h)
+    std::string dexText(char kind, int id);             // descrição baixada, quando o pacote não a traz
 
     // --- PokeChest: conexão com o app de PC (source/ui_pclink.cpp) --------------------------
     struct PcLinkState {

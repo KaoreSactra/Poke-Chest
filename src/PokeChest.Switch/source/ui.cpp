@@ -1,4 +1,5 @@
 #include "ui.h"
+#include "assets.h"
 #include "anim_sprites.h"
 #include "ui_util.h"
 #include "led.h"
@@ -290,6 +291,7 @@ void UI::run(const std::string& basePath, const std::string& savePath) {
     savePath_ = savePath;
 
     AnimSprites::init(basePath_);   // PokeChest: cache dos sprites animados no SD
+    Assets::init(basePath_);        // PokeChest: artes do romfs ou baixadas no primeiro uso
     tourPending_ = tourNotSeen();
     checkWhatsNew();   // after the tour's check: a fresh install gets the tour instead
 
@@ -323,6 +325,8 @@ void UI::run(const std::string& basePath, const std::string& savePath) {
     autoUpdate_ = Update::autoCheckEnabled();
     if (autoUpdate_)
         Update::beginCheck(basePath_);
+
+    if (!Assets::ready()) offerAssets();   // PokeChest: versão publicada, primeiro uso
 
     bool running = true;
 
@@ -465,8 +469,33 @@ void UI::run(const std::string& basePath, const std::string& savePath) {
     account_.unmountSave();
     account_.shutdown();
     AnimSprites::shutdown();   // PokeChest: o download de sprites, antes da rede
+    Assets::shutdown();
     Update::shutdown();   // the check's worker, before the network it uses
     Gts::shutdown();
+}
+
+// PokeChest: a versão publicada não leva as artes da Nintendo; o app as baixa uma vez, como o do PC.
+void UI::offerAssets() {
+    ConfirmStyle st;
+    st.confirmKey = "assets_now";
+    std::string body = i18n::get("assets_body");
+    while (showConfirmDialog(i18n::get("assets_title"), body, st)) {
+        showWorking(i18n::get("assets_downloading"), false, 0.0f);
+        std::string error;
+        const bool ok = Assets::download([&](int step, float fraction) {
+            showWorking(i18n::get(step == 0 ? "assets_downloading" : "assets_unpacking"), step == 1, fraction);
+        }, error);
+        // O que já tinha sido procurado e não existia passa a existir.
+        auto forget = [](auto& cache) {
+            for (auto it = cache.begin(); it != cache.end();)
+                it = it->second ? std::next(it) : cache.erase(it);
+        };
+        forget(spriteCache_); forget(shinySpriteCache_); forget(ribbonSpriteCache_);
+        forget(ballSpriteCache_); forget(typeSpriteCache_);
+        if (ok) break;
+        body = i18n::fmt("assets_failed", error);
+    }
+    markDirty();
 }
 
 void UI::selectGame(GameType game) {

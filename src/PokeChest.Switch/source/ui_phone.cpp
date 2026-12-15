@@ -15,6 +15,7 @@
 #include "json.hpp"
 
 #include "ui.h"
+#include "assets.h"
 #include "i18n.h"
 #include "gts.h"
 #include "bank_manager.h"
@@ -399,11 +400,11 @@ WebServer::Response UI::phoneRoute(PhoneSession& session, const WebServer::Reque
         char file[96];
         for (const char* dir : {shinyPath ? "sprites_shiny" : "sprites", "sprites"}) {
             if (form) {
-                std::snprintf(file, sizeof(file), "romfs:/%s/%03d-%d.png", dir, species, form);
-                if (readWholeFile(file, r.body)) return r;
+                std::snprintf(file, sizeof(file), "%s/%03d-%d.png", dir, species, form);
+                if (readWholeFile(Assets::path(file), r.body)) return r;
             }
-            std::snprintf(file, sizeof(file), "romfs:/%s/%03d.png", dir, species);
-            if (readWholeFile(file, r.body)) return r;
+            std::snprintf(file, sizeof(file), "%s/%03d.png", dir, species);
+            if (readWholeFile(Assets::path(file), r.body)) return r;
         }
         return notFound();
     }
@@ -422,18 +423,18 @@ WebServer::Response UI::phoneRoute(PhoneSession& session, const WebServer::Reque
         int n = 0;
         if (!parseNumberPng(path.substr(6), n) || (n > 17 && n != 99)) return notFound();
         char file[64];
-        std::snprintf(file, sizeof(file), "romfs:/types/type_icon_s_%02d.png", n);
-        return png(file);
+        std::snprintf(file, sizeof(file), "types/type_icon_s_%02d.png", n);
+        return png(Assets::path(file));
     }
     if (path.rfind("/ball/", 0) == 0) {
         int n = 0;
         if (!parseNumberPng(path.substr(6), n) || n > 255) return notFound();
-        return png("romfs:/balls/_ball" + std::to_string(n) + ".png");
+        return png(Assets::path("balls/_ball" + std::to_string(n) + ".png"));
     }
     if (path.rfind("/ribbon/", 0) == 0) {
         std::string name;
         if (!parseNamePng(path.substr(8), name)) return notFound();
-        return png("romfs:/ribbons/" + name + ".png");
+        return png(Assets::path("ribbons/" + name + ".png"));
     }
     if (path.rfind("/icon/", 0) == 0) {
         std::string name;
