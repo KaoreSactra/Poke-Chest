@@ -1015,15 +1015,17 @@ static void registerFRLG(SaveFile& save, const Pokemon& pkm) {
     // Set seen (primary)
     setFlagBit(pdx + FRLG_SEEN_OFS, species);
 
-    // Sync seen copy in section 1
+    // Sync the two seen copies (sections 1 and 4). PokeChest: they sit elsewhere in Ruby/Sapphire and Emerald
+    // (PKHeX SAV3 SeenOffset2/3: RS 0x938 / 0x3A8C, E 0x988 / 0x3B24, FRLG 0x5F8 / 0x3A18 in the Large block).
+    const GameType g = save.gameType();
+    const int seen2 = (g == GameType::Ru || g == GameType::Sa) ? 0x938 : g == GameType::Em ? 0x988 : FRLG_SEEN2_OFFSET;
+    const int seen3 = (g == GameType::Ru || g == GameType::Sa) ? 0xC0C : g == GameType::Em ? 0xCA4 : FRLG_SEEN3_OFFSET;
     uint8_t* sect1 = save.findGbaSectorData(FRLG_SEEN2_SECTION);
     if (sect1)
-        setFlagBit(sect1 + FRLG_SEEN2_OFFSET, species);
-
-    // Sync seen copy in section 4
+        setFlagBit(sect1 + seen2, species);
     uint8_t* sect4 = save.findGbaSectorData(FRLG_SEEN3_SECTION);
     if (sect4)
-        setFlagBit(sect4 + FRLG_SEEN3_OFFSET, species);
+        setFlagBit(sect4 + seen3, species);
 }
 
 // ============================================================

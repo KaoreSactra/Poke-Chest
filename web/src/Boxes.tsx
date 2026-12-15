@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState, type MouseEvent } from "react";
-import { moveMany, movePokemon, readSave, readVault, type Box, type Pokemon, type Save, type SlotRef } from "./api";
+import { isSwitch, moveMany, movePokemon, readSave, readVault, type Box, type Pokemon, type Save, type SlotRef } from "./api";
 import { BoxGrid, describe, SlotContent, type Picked } from "./BoxGrid";
 import { ContextMenu, type MenuItem } from "./ContextMenu";
 import { prepareFlight } from "./flight";
 import { PokemonPanel } from "./PokemonPanel";
+import { SwitchConnect } from "./SwitchConnect";
 import type { Library } from "./useSaves";
 import { desktop, openPet } from "./window";
 
@@ -105,8 +106,11 @@ export function Boxes({ library }: { library: Library }) {
     }
   }
 
+  // O Switch conectado grava sozinho; só um arquivo de save do PC precisa voltar ao console.
   const reminder = (from: string, to: string) =>
-    from !== "vault" || to !== "vault" ? " O arquivo do save foi alterado: restaure-o no console antes de continuar jogando." : "";
+    [from, to].some((place) => place !== "vault" && !isSwitch(place))
+      ? " O arquivo do save foi alterado: restaure-o no console antes de continuar jogando."
+      : "";
 
   const move = (from: Picked, to: SlotRef) =>
     run(async () => {
@@ -230,6 +234,14 @@ export function Boxes({ library }: { library: Library }) {
       <div className={["with-panel-main", moveMode && "movendo", moveMode && selection.length && "escolhendo"].filter(Boolean).join(" ")}>
       <div className="toolbar">
         <h1>Boxes</h1>
+        <SwitchConnect
+          refresh={refresh}
+          revision={revision}
+          onConnected={(place) => {
+            setChosen(place);
+            setSaveBox(0);
+          }}
+        />
         <button className="modo-mover" aria-pressed={moveMode} onClick={() => toggleMoveMode(!moveMode)}>
           {moveMode ? "Movendo: concluir" : "Mover Pokémon"}
         </button>
@@ -271,7 +283,7 @@ export function Boxes({ library }: { library: Library }) {
               </select>
             )}
           </div>
-          {saves.length === 0 && <p>Adicione saves ou um console em Configurações.</p>}
+          {saves.length === 0 && <p>Adicione saves ou um console em Configurações, ou conecte o Switch.</p>}
 
           {shown && (
             <>

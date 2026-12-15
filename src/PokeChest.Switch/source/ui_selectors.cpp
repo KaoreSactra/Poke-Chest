@@ -274,6 +274,43 @@ void UI::handleProfileSelectorInput(bool& running) {
     }
 }
 
+// --- PokeChest: saves de emulador ------------------------------------------------------------
+
+void UI::loadEmuSaves() {
+    emuSaves_.clear();
+    if (selectedProfile_ < 0 || selectedProfile_ >= account_.profileCount()) return;
+    std::vector<AccountUid> all;
+    for (const auto& p : account_.profiles()) all.push_back(p.uid);
+    emuSaves_ = EmuSaves::scan(account_.profiles()[selectedProfile_].uid, all, emuShowHidden_);
+}
+
+void UI::toggleEmuHidden(int listIdx) {
+    const EmuSaves::EmuSave& s = listEmu(listIdx);
+    const bool hide = !s.hidden;
+    ConfirmStyle st;
+    st.confirmKey = hide ? "emu_hint_hide" : "emu_hint_show";
+    if (!showConfirmDialog(i18n::get(hide ? "emu_hide_title" : "emu_show_title"),
+                           i18n::fmt(hide ? "emu_hide_body" : "emu_show_body", s.file), st))
+        return;
+    if (!EmuSaves::setHidden(s.file, hide)) {
+        showMessageAndWait(i18n::get("emu_hide_failed"), i18n::get("emu_hide_failed_body"));
+        return;
+    }
+    loadEmuSaves();
+    rebuildGameSelList();
+}
+
+void UI::selectListEntry(int listIdx) {
+    if (listIsEmu(listIdx)) {
+        const EmuSaves::EmuSave s = listEmu(listIdx);   // cópia: a lista pode mudar
+        emuSavePath_ = s.path;
+        selectGame(s.game);
+    } else {
+        emuSavePath_.clear();
+        selectGame(availableGames_[gameSelList_[listIdx]]);
+    }
+}
+
 void UI::selectProfile(int index) {
     selectedProfile_ = index;
 
@@ -283,8 +320,10 @@ void UI::selectProfile(int index) {
         if (account_.hasSaveData(index, g))
             availableGames_.push_back(g);
     }
+    emuShowHidden_ = false;
+    loadEmuSaves();   // PokeChest: os saves de GBA do Tico deste perfil
 
-    if (availableGames_.empty()) {
+    if (availableGames_.empty() && emuSaves_.empty()) {
         showMessageAndWait(i18n::get(StrKey::NoSaveData),
             i18n::get(StrKey::NoSaveDataBody));
         return;
@@ -375,6 +414,36 @@ void UI::freeGameIcons() {
             SDL_DestroyTexture(tex);
     }
     gameIconCache_.clear();
+    for (auto& [path, tex] : emuCoverCache_)   // PokeChest
+        if (tex) SDL_DestroyTexture(tex);
+    emuCoverCache_.clear();
+}
+
+// PokeChest: a capa que o Tico mostra para o save, ajustada ao quadrado (inteira, centrada, sobre a cor do
+// jogo); sem capa, o ícone de sempre.
+void UI::drawListIcon(int listIdx, int x, int y, int size, int radius, SDL_Color bg) {
+    const GameType g = listGame(listIdx);
+    if (!listIsEmu(listIdx) || listEmu(listIdx).cover.empty()) {
+        drawGameIcon(g, x, y, size, radius, bg);
+        return;
+    }
+    const std::string& path = listEmu(listIdx).cover;
+    auto it = emuCoverCache_.find(path);
+    if (it == emuCoverCache_.end())
+        it = emuCoverCache_.emplace(path, IMG_LoadTexture(renderer_, path.c_str())).first;
+    SDL_Texture* tex = it->second;
+    if (!tex) { drawGameIcon(g, x, y, size, radius, bg); return; }
+    int tw = 0, th = 0;
+    SDL_QueryTexture(tex, nullptr, nullptr, &tw, &th);
+    if (tw <= 0 || th <= 0) { drawGameIcon(g, x, y, size, radius, bg); return; }
+    const float k = std::min(static_cast<float>(size) / tw, static_cast<float>(size) / th);
+    const int w = static_cast<int>(tw * k), h = static_cast<int>(th * k);
+    const SDL_Color tint = gameTint(g);
+    if (w < size || h < size)
+        fillRounded(x, y, size, size, radius,
+                    SDL_Color{static_cast<Uint8>((tint.r + bg.r * 3) / 4), static_cast<Uint8>((tint.g + bg.g * 3) / 4),
+                              static_cast<Uint8>((tint.b + bg.b * 3) / 4), 255});
+    blitRounded(tex, x + (size - w) / 2, y + (size - h) / 2, w, h, std::min(radius, std::min(w, h) / 2), bg);
 }
 
 // --- Game Selector (UI 2.0) --------------------------------------------------------
@@ -422,6 +491,10 @@ GamePlaceholder placeholderOf(GameType g) {
         case GameType::S:  return {"SC",  {235, 90, 80, 255}};
         case GameType::V:  return {"VI",  {170, 120, 230, 255}};
         case GameType::ZA: return {"ZA",  {95, 200, 160, 255}};
+        // PokeChest: saves de emulador (sem ícone de título): a sigla na cor do jogo.
+        case GameType::Ru: return {"RU",  {220, 70, 80, 255}};
+        case GameType::Sa: return {"SA",  {70, 110, 220, 255}};
+        case GameType::Em: return {"EM",  {60, 190, 120, 255}};
         default:
             return isFRLG(g) && gameInfo(g).gamePathName[0] == 'F'
                 ? GamePlaceholder{"FR", {240, 130, 70, 255}}
@@ -484,12 +557,14 @@ void UI::rebuildGameSelList() {
     gameSelList_.clear();
     for (int i = 0; i < (int)availableGames_.size(); i++)
         gameSelList_.push_back(i);
-    std::stable_sort(gameSelList_.begin(), gameSelList_.end(), [&](int a, int b) {
-        const auto ia = gameSelInfo_.find(availableGames_[a]), ib = gameSelInfo_.find(availableGames_[b]);
-        const time_t ta = ia != gameSelInfo_.end() ? ia->second.lastBackup : 0;
-        const time_t tb = ib != gameSelInfo_.end() ? ib->second.lastBackup : 0;
-        return ta > tb;
-    });
+    for (int k = 0; k < (int)emuSaves_.size(); k++)   // PokeChest: saves de emulador
+        gameSelList_.push_back(-(k + 1));
+    auto when = [&](int v) -> time_t {
+        if (v < 0) return emuSaves_[-v - 1].mtime;   // o save de emulador: a última vez que o emulador gravou
+        const auto it = gameSelInfo_.find(availableGames_[v]);
+        return it != gameSelInfo_.end() ? it->second.lastBackup : 0;
+    };
+    std::stable_sort(gameSelList_.begin(), gameSelList_.end(), [&](int a, int b) { return when(a) > when(b); });
 
     if (gameSelCursor_ >= (int)gameSelList_.size())
         gameSelCursor_ = std::max(0, (int)gameSelList_.size() - 1);
@@ -840,7 +915,8 @@ void UI::drawGameSelFilters() {
 // --- Cards ---------------------------------------------------------------------------
 
 void UI::drawGameCard(int listIdx, const SDL_Rect& r, bool isCursor) {
-    const GameType g = availableGames_[gameSelList_[listIdx]];
+    const GameType g = listGame(listIdx);
+    const bool emu = listIsEmu(listIdx);
 
     // PokeChest: card tingido com a cor do jogo, como os cards da Pokédex do PC com a cor do tipo,
     // e só com a capa e o nome (o resto foi para fora da tela inicial).
@@ -858,11 +934,22 @@ void UI::drawGameCard(int listIdx, const SDL_Rect& r, bool isCursor) {
 
     constexpr int ICON = 96;
     const int ix = r.x + (r.w - ICON) / 2, iy = r.y + 12;
-    drawGameIcon(g, ix, iy, ICON, 16, bg);
+    drawListIcon(listIdx, ix, iy, ICON, 16, bg);   // PokeChest: capa do Tico nos saves de emulador
     TTF_Font* fName = uiFont(15, true);
-    const auto lines = wrapText(gameDisplayNameOf(g), fName, r.w - 24);
+    const bool hidden = emu && listEmu(listIdx).hidden;
+    const auto lines = wrapText(emu ? listEmu(listIdx).name : gameDisplayNameOf(g), fName, r.w - 24);
     for (size_t i = 0; i < lines.size(); i++)
-        drawTextCentered(lines[i], r.x + r.w / 2, iy + ICON + 17 + static_cast<int>(i) * 19, T().text, fName);
+        drawTextCentered(lines[i], r.x + r.w / 2, iy + ICON + 17 + static_cast<int>(i) * 19,
+                         hidden ? T().textMuted : T().text, fName);
+    // PokeChest: save de emulador leva o selo do sistema; escondido (com ZR), fica apagado.
+    if (emu) {
+        TTF_Font* fTag = uiFont(11, true);
+        const std::string tag = "GBA";
+        const int tw = measureTextTracked(tag, fTag, 1) + 14;
+        fillRounded(r.x + r.w - tw - 10, r.y + 10, tw, 20, 10, SDL_Color{0, 0, 0, 120});
+        drawTextTracked(tag, r.x + r.w - tw - 3, r.y + 20 - TTF_FontHeight(fTag) / 2, T().text, fTag, 1);
+    }
+    if (hidden) fillRounded(r.x, r.y, r.w, r.h, 18, SDL_Color{T().bg.r, T().bg.g, T().bg.b, 140});
 }
 
 // --- Detail panel --------------------------------------------------------------------
@@ -984,7 +1071,8 @@ void UI::drawGameDetailPanel() {
     }
 
     if (gameSelList_.empty()) return;
-    const GameType g = availableGames_[gameSelList_[gameSelCursor_]];
+    const GameType g = listGame(gameSelCursor_);
+    const bool emu = listIsEmu(gameSelCursor_);
     const bool withSave = selectedProfile_ >= 0 && !appletMode_;
 
     // PokeChest: só a capa grande, o nome e o botão, sobre a cor do jogo.
@@ -998,13 +1086,18 @@ void UI::drawGameDetailPanel() {
         const SDL_Rect gl = {bx - 70, byIcon - 70, BIG + 140, BIG + 140};
         SDL_RenderCopy(renderer_, glowTex_, nullptr, &gl);
     }
-    drawGameIcon(g, bx, byIcon, BIG, 28, T().panelBg);
+    drawListIcon(gameSelCursor_, bx, byIcon, BIG, 28, T().panelBg);
     TTF_Font* fName = titleFont(18);
-    const auto lines = wrapText(gameDisplayNameOf(g), fName, inW, 3);
+    const auto lines = wrapText(emu ? listEmu(gameSelCursor_).name : gameDisplayNameOf(g), fName, inW, 3);
     int ty = byIcon + BIG + 34;
     for (const auto& l : lines) {
         drawTextCentered(l, X + W / 2, ty, T().text, fName);
         ty += 30;
+    }
+    if (emu) {   // PokeChest: de onde é o save
+        TTF_Font* fSub = uiFont(13);
+        drawTextCentered(fitText(i18n::fmt("emu_panel_sub", gameDisplayNameOf(g)), fSub, inW), X + W / 2, ty + 4,
+                         T().textDim, fSub);
     }
     button(i18n::get(withSave ? StrKey::DsBtnBackup : StrKey::DsBtnBank), std::string());
 }
@@ -1061,8 +1154,10 @@ void UI::drawGameSelectorFrame() {
     hints[n++] = {"L", "dex_title_all"};    // PokeChest: a Pokédex geral
     hints[n++] = {"R", StrKey::AllBanks};   // PokeChest: no lugar do bloco "Todos os bancos"
     hints[n++] = {"B", selectedProfile_ >= 0 ? StrKey::HintBack : StrKey::HintQuit};
-    if (!onTiles && count > 0 && selectedProfile_ >= 0 && !appletMode_)
+    if (!onTiles && count > 0 && selectedProfile_ >= 0 && !appletMode_ && !listIsEmu(gameSelCursor_))
         hints[n++] = {"Y", StrKey::HintBackups};
+    if (count > 0 && listIsEmu(gameSelCursor_))   // PokeChest
+        hints[n++] = {"ZL", listEmu(gameSelCursor_).hidden ? "emu_hint_show" : "emu_hint_hide"};
     hints[n++] = {"X", StrKey::HintPhone};
     hints[n++] = {"-", StrKey::HintAbout};
     if (selectedProfile_ >= 0)
@@ -1245,6 +1340,24 @@ void UI::handleGameSelectorInput(bool& running) {
                 int16_t ly = SDL_GameControllerGetAxis(pad_, SDL_CONTROLLER_AXIS_LEFTY);
                 updateStick(lx, ly);
             }
+            // PokeChest: ZL esconde (ou mostra de novo) o save de emulador do cursor; ZR mostra os escondidos.
+            const auto axis = event.caxis.axis;
+            if (axis == SDL_CONTROLLER_AXIS_TRIGGERLEFT || axis == SDL_CONTROLLER_AXIS_TRIGGERRIGHT) {
+                const bool left = axis == SDL_CONTROLLER_AXIS_TRIGGERLEFT;
+                const bool pressed = event.caxis.value > TRIGGER_DEADZONE;
+                bool& was = left ? zlPressed_ : zrPressed_;
+                if (pressed && !was) {
+                    if (left && count > 0 && listIsEmu(gameSelCursor_)) {
+                        toggleEmuHidden(gameSelCursor_);
+                    } else if (!left) {
+                        emuShowHidden_ = !emuShowHidden_;
+                        loadEmuSaves();
+                        rebuildGameSelList();
+                    }
+                    markDirty();
+                }
+                was = pressed;
+            }
         }
 
         if (event.type == SDL_CONTROLLERBUTTONDOWN) {
@@ -1259,7 +1372,7 @@ void UI::handleGameSelectorInput(bool& running) {
                     else if (gameSelOnAllBanks_)
                         enterAllBanksMode();
                     else if (count > 0)
-                        selectGame(availableGames_[gameSelList_[gameSelCursor_]]);
+                        selectListEntry(gameSelCursor_);
                     break;
                 case SDL_CONTROLLER_BUTTON_A: // Switch B = back
                     if (selectedProfile_ >= 0) {
@@ -1278,8 +1391,8 @@ void UI::handleGameSelectorInput(bool& running) {
                     break;
                 case SDL_CONTROLLER_BUTTON_X: // Switch Y = this game's backups
                     if (!gameSelOnGts_ && !gameSelOnAllBanks_ && count > 0
-                        && selectedProfile_ >= 0 && !appletMode_)
-                        showBackupManager(availableGames_[gameSelList_[gameSelCursor_]]);
+                        && selectedProfile_ >= 0 && !appletMode_ && !listIsEmu(gameSelCursor_))
+                        showBackupManager(listGame(gameSelCursor_));
                     break;
                 case SDL_CONTROLLER_BUTTON_Y: // Switch X = phone view, before any game
                     showPhoneView();

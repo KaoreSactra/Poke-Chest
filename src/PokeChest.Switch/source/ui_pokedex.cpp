@@ -194,6 +194,31 @@ void UI::loadAllDexStates() {
         }
     }
 
+    // Saves de emulador do perfil (GBA do Tico): arquivos no SD, sem montar nada. Os escondidos ficam de fora.
+    if (selectedProfile_ >= 0) {
+        if (emuSaves_.empty()) loadEmuSaves();
+        for (const auto& emu : emuSaves_) {
+            if (emu.hidden) continue;
+            showWorking(i18n::fmt("dex_reading_save", emu.name));
+            SaveFile other;
+            other.setGameType(emu.game);
+            if (!other.load(emu.path)) continue;
+            dexSavesRead_++;
+            for (size_t i = 0; i < n; i++) {
+                const auto& e = dexPack_.entries[i];
+                uint8_t st = SaveDex::Unseen;
+                if (SaveDex::read(other, emu.game, e.species, e.form, st)) {
+                    dexSaveKnown_ = true;
+                    dexState_[i] = std::max(dexState_[i], st);
+                }
+            }
+            const int slots = gameInfo(emu.game).slotsPerBox;
+            for (int box = 0; box < other.boxCount(); box++)
+                for (int slot = 0; slot < slots; slot++)
+                    mark(other.getBoxSlot(box, slot));
+        }
+    }
+
     // Bancos de todas as famílias (uma pasta por família); os abertos agora, como estão na memória.
     showWorking(i18n::get("dex_reading_banks"));
     std::vector<std::string> seenFolders;

@@ -62,6 +62,17 @@ O ícone (`icon.jpg`) sai do ícone do app de PC: `python src/PokeChest.Switch/s
   `/switch/PokeChest/sprites_anim/` (`source/anim_sprites.cpp`, thread do libnx + curl); GIF lido por
   `source/gif_anim.cpp` (o SDL_image 2.0.4 só lê o 1º quadro); desenho em `source/ui_anim.cpp`. Sem internet ou
   sem o sprite, fica o parado. O número de cada forma na PokeAPI vem do pacote (`apiids.json`).
+- Saves de GBA do emulador Tico (`source/emu_saves.cpp`): `sdmc:/tico/saves/users/<conta>/gba/*.sav|*.srm`, cada
+  perfil vê só a pasta da própria conta (se nenhuma pasta bate com um perfil do console, aparecem todas). O jogo
+  vem do conteúdo do save (código de jogo da geração 3); Ruby, Sapphire e Emerald entraram como tipos de jogo
+  (`GameType::Ru/Sa/Em`) tratados como FireRed/LeafGreen (mesmo formato e mesma pasta de bancos). Abrem como um
+  jogo (backup do arquivo antes, gravação direto no arquivo) e contam na Pokédex geral. ZL esconde um save
+  (lista em `sdmc:/config/PokeChest/ocultos.txt`, com * e ?), ZR mostra os escondidos. A capa vem de
+  `sdmc:/tico/assets/covers/gba/`, pelo nome do save.
+- Conectar ao PC (menu +, `source/ui_pclink.cpp`): com a tela aberta, o app de PC mostra o save aberto e todos os
+  bancos como lugares nas Boxes dele e move nos dois sentidos. HTTP na porta 8121 com código de 6 dígitos, descoberta
+  por UDP 8122. Cada mudança é conferida, gravada e relida antes da resposta; a origem só é apagada depois. No PC:
+  `src/PokeChest.Core/Switch/SwitchLink.cs`.
 - Jardins (menu + → Jardim), como os do PC (`source/ui_garden.cpp`): os 16 cenários em pixel art do PC
   (`web/public/gardens`, copiados para `romfs/gardens` pelo `scripts/artes.ps1`), no horário do console, ampliados
   2x; os Pokémon da box passeiam. Pokédex e Jardim ficam na seção "Explorar" do menu +. Placas e rodapé

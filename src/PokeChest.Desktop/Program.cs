@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Hosting;
 using Photino.NET;
 using PokeChest.Core;
+using PokeChest.Core.Switch;
 using PokeChest.Core.Ftp;
 using PokeChest.Server;
 
@@ -32,7 +33,8 @@ internal static class Program
             Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData, Environment.SpecialFolderOption.Create),
             "PokeChest");
         var library = new SaveLibrary(Path.Combine(data, "saves.json"));
-        var storage = new Storage(library, data);
+        using var link = new SwitchLink();
+        var storage = new Storage(library, data, link);
         var preferences = new Preferences(Path.Combine(data, "settings.json"));
         using var sync = new SyncService(data, library, storage);
         if (OperatingSystem.IsWindows())
@@ -49,7 +51,7 @@ internal static class Program
         using var assets = new Assets(Path.Combine(data, "assets"), webRoot);
 
         // Porta 0: o sistema escolhe uma livre.
-        var server = AppServer.Create("http://127.0.0.1:0", webRoot, library, storage, preferences, sync, assets);
+        var server = AppServer.Create("http://127.0.0.1:0", webRoot, library, storage, preferences, sync, assets, link);
         server.Start();
         // Em segundo plano: a janela abre sem esperar o console.
         sync.Start();

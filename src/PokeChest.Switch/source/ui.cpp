@@ -495,16 +495,29 @@ void UI::selectGame(GameType game) {
             showWorking(i18n::get(StrKey::LoadingSaveData));
 
         if (withSave) {
-            std::string mountPath = account_.mountSave(selectedProfile_, game);
-            if (mountPath.empty()) {
-                showMessageAndWait(i18n::get(StrKey::MountError), i18n::get(StrKey::FailedMountSave));
-                return;
+            // PokeChest: um save de emulador é um arquivo no SD; não há nada a montar.
+            const bool emu = !emuSavePath_.empty();
+            std::string mountPath;
+            if (emu) {
+                savePath_ = emuSavePath_;
+            } else {
+                mountPath = account_.mountSave(selectedProfile_, game);
+                if (mountPath.empty()) {
+                    showMessageAndWait(i18n::get(StrKey::MountError), i18n::get(StrKey::FailedMountSave));
+                    return;
+                }
+                savePath_ = mountPath + saveFileNameOf(game);
             }
-            savePath_ = mountPath + saveFileNameOf(game);
 
             // Check space and backup save files
             drawBackupProgress(game, backupDir, 1, 0.0f);
-            size_t saveSize = AccountManager::calculateDirSize(mountPath);
+            size_t saveSize = 0;
+            if (emu) {
+                struct stat st;
+                if (stat(savePath_.c_str(), &st) == 0) saveSize = static_cast<size_t>(st.st_size);
+            } else {
+                saveSize = AccountManager::calculateDirSize(mountPath);
+            }
             bool doBackup = true;
 
             struct statvfs vfs;
@@ -531,7 +544,8 @@ void UI::selectGame(GameType game) {
                 uint32_t lastDraw = 0;
                 drawBackupProgress(game, backupDir, 2, 0.0f);
                 ledBlink();
-                bool ok = AccountManager::backupSaveDir(mountPath, backupDir,
+                bool ok = emu ? EmuSaves::backup(savePath_, backupDir)
+                              : AccountManager::backupSaveDir(mountPath, backupDir,
                     [&](size_t n) {
                         written += n;
                         const uint32_t now = SDL_GetTicks();

@@ -20,6 +20,7 @@ public sealed partial class FtpClient : IAsyncDisposable
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(30);
     // a console out of data sockets may never answer RETR/STOR, no need to wait the full timeout
     private static readonly TimeSpan TransferStartTimeout = TimeSpan.FromSeconds(10);
+    private const int ChunkSize = 16 * 1024;
     private static readonly int ConnectAttempts = 5;
     private static readonly TimeSpan ConnectRetryDelay = TimeSpan.FromSeconds(2);
 
@@ -196,21 +197,53 @@ public sealed partial class FtpClient : IAsyncDisposable
             : null;
     }
 
-    public Task<byte[]> Download(string remoteDirectory, string fileName) => WithDataRetry(() => ReadData($"RETR {JoinPath(remoteDirectory, fileName)}"));
+    /// <summary>Final do nome de um envio que ainda não terminou.</summary>
+    public const string PartialSuffix = ".part";
 
-    public Task Upload(string remoteDirectory, string fileName, byte[] data) => WithDataRetry(async () =>
+    /// <summary>Baixa e confere o tamanho: uma queda no fim não passa por arquivo inteiro.</summary>
+    public Task<byte[]> Download(string remoteDirectory, string fileName) => WithRetry(async () =>
     {
-        await UploadOnce(remoteDirectory, fileName, data);
+        var path = JoinPath(remoteDirectory, fileName);
+        var size = await GetSize(path);
+        var data = await ReadData($"RETR {path}");
+        if (size is { } expected && data.Length != expected)
+            throw new IOException($"Download incompleto: {data.Length} de {expected} bytes.");
+        return data;
+    });
+
+    /// <summary>
+    /// Envia com um nome provisório e só troca pelo definitivo depois de conferir o tamanho:
+    /// uma queda no meio não deixa um save pela metade no lugar do bom.
+    /// </summary>
+    public Task Upload(string remoteDirectory, string fileName, byte[] data) => WithRetry(async () =>
+    {
+        var path = JoinPath(remoteDirectory, fileName);
+        var partial = path + PartialSuffix;
+        await UploadOnce(partial, data);
+        if (await GetSize(partial) is { } size && size != data.Length)
+            throw new IOException($"Envio incompleto: {size} de {data.Length} bytes.");
+
+        // O sistema de arquivos do Switch não renomeia por cima; 550 aqui é só "não existia".
+        await Expect(await Command($"DELE {path}"), 250, 550);
+        await Expect(await Command($"RNFR {partial}"), 350);
+        await Expect(await Command($"RNTO {path}"), 250);
         return true;
     });
+
+    /// <summary>Nulo quando o servidor não sabe dizer.</summary>
+    private async Task<long?> GetSize(string path)
+    {
+        var (code, text) = await Command($"SIZE {path}");
+        return code == 213 && long.TryParse(text.Trim(), CultureInfo.InvariantCulture, out var size) ? size : null;
+    }
 
     /**
      * Consoles run out of data sockets after a few transfers (451/425) and only free them later, on a new session.
      * Reconnect and try again with a growing delay.
      */
-    private async Task<T> WithDataRetry<T>(Func<Task<T>> action)
+    public async Task<T> WithRetry<T>(Func<Task<T>> action)
     {
-        var delays = new[] { TimeSpan.FromSeconds(3), TimeSpan.FromSeconds(8), TimeSpan.FromSeconds(15) };
+        var delays = new[] { TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(4), TimeSpan.FromSeconds(12) };
 
         for (var attempt = 0; ; attempt++)
         {
@@ -228,17 +261,20 @@ public sealed partial class FtpClient : IAsyncDisposable
         }
     }
 
-    private async Task UploadOnce(string remoteDirectory, string fileName, byte[] data)
+    private async Task UploadOnce(string path, byte[] data)
     {
         using var dataClient = await OpenDataConnection();
 
-        await Expect(await Command($"STOR {JoinPath(remoteDirectory, fileName)}", TransferStartTimeout), 125, 150);
+        await Expect(await Command($"STOR {path}", TransferStartTimeout), 125, 150);
 
         using (var dataStream = dataClient.GetStream())
         {
-            dataStream.WriteTimeout = (int)Timeout.TotalMilliseconds;
-            await dataStream.WriteAsync(data);
-            await dataStream.FlushAsync();
+            // ReadTimeout/WriteTimeout não valem para as versões async: o limite é por pedaço, aqui.
+            for (var sent = 0; sent < data.Length; sent += ChunkSize)
+            {
+                using var idle = new CancellationTokenSource(Timeout);
+                await dataStream.WriteAsync(data.AsMemory(sent, Math.Min(ChunkSize, data.Length - sent)), idle.Token);
+            }
         }
         dataClient.Close();
 
@@ -254,8 +290,14 @@ public sealed partial class FtpClient : IAsyncDisposable
         using var memory = new MemoryStream();
         using (var dataStream = dataClient.GetStream())
         {
-            dataStream.ReadTimeout = (int)Timeout.TotalMilliseconds;
-            await dataStream.CopyToAsync(memory);
+            var chunk = new byte[ChunkSize];
+            while (true)
+            {
+                using var idle = new CancellationTokenSource(Timeout);
+                var read = await dataStream.ReadAsync(chunk, idle.Token);
+                if (read == 0) break;
+                memory.Write(chunk, 0, read);
+            }
         }
         dataClient.Close();
 
@@ -278,16 +320,24 @@ public sealed partial class FtpClient : IAsyncDisposable
 
         // the reported IP is often wrong behind NAT or 0.0.0.0, the control host is reliable
         var dataClient = new TcpClient();
-        using var cts = new CancellationTokenSource(Timeout);
-        await dataClient.ConnectAsync(Host, port, cts.Token);
-        return dataClient;
+        try
+        {
+            using var cts = new CancellationTokenSource(Timeout);
+            await dataClient.ConnectAsync(Host, port, cts.Token);
+            return dataClient;
+        }
+        catch
+        {
+            dataClient.Dispose();
+            throw;
+        }
     }
 
     private async Task<(int Code, string Text)> Command(string command, TimeSpan? timeout = null)
     {
         var bytes = Encoding.UTF8.GetBytes(command + "\r\n");
-        await stream.WriteAsync(bytes);
-        await stream.FlushAsync();
+        using var limit = new CancellationTokenSource(Timeout);
+        await stream.WriteAsync(bytes, limit.Token);
         return await ReadResponse(timeout);
     }
 

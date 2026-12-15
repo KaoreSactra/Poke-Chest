@@ -86,7 +86,20 @@ def jardim(size=48):
     return image.resize((size, size), Image.LANCZOS)
 
 
+def pclink(size=48):
+    scale = 8
+    n = size * scale
+    image = Image.new("RGBA", (n, n), (0, 0, 0, 0))
+    pen = ImageDraw.Draw(image)
+    line = int(n * 0.08)
+    pen.rounded_rectangle([n * 0.08, n * 0.14, n * 0.92, n * 0.7], radius=n * 0.08, outline=WHITE, width=line)
+    pen.rectangle([n * 0.44, n * 0.7, n * 0.56, n * 0.84], fill=WHITE)
+    pen.rectangle([n * 0.28, n * 0.82, n * 0.72, n * 0.9], fill=WHITE)
+    return image.resize((size, size), Image.LANCZOS)
+
+
 icone_nro()
+pclink().save(os.path.join(HERE, "..", "romfs", "icons", "pclink.png"))
 jardim().save(os.path.join(HERE, "..", "romfs", "icons", "garden.png"))
 pokedex().save(os.path.join(HERE, "..", "romfs", "icons", "pokedex.png"))
 portal(48).save(MASCARA)

@@ -516,3 +516,16 @@ dialog.escolher { width: min(640px, 94vw); }
 .primeiro .marca { width: 64px; height: 64px; margin: 0; }
 .primeiro h2 { font-size: 1rem; }
 .primeiro progress { width: 100%; accent-color: var(--t1); }
+
+/* ---------- conexão com o Switch ---------- */
+.toolbar > button.switch-ligar, .toolbar > button.switch-ligado { background: transparent; border: 1px solid var(--line); font-weight: 600; }
+.toolbar > button.switch-ligado { border-color: color-mix(in oklab, var(--ouro) 60%, transparent); color: var(--ouro); }
+dialog.ligar-switch { width: min(460px, 94vw); }
+.ligar-switch form { display: grid; gap: 12px; margin-top: 14px; }
+.ligar-switch label { display: grid; gap: 4px; color: var(--suave); font-size: 0.85rem; }
+.ligar-switch input { padding: 0.55rem 0.9rem; border: 1px solid var(--line); border-radius: 14px; background: var(--chapa2); color: var(--texto); }
+.ligar-switch input.codigo { font: 700 1.5rem var(--titulo); letter-spacing: 0.3em; text-align: center; }
+.achados { display: grid; gap: 8px; }
+.achados > button { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 16px; background: var(--chapa2); }
+.achados > button[aria-pressed="true"] { border-color: var(--ouro); }
+.achados small { color: var(--suave); }

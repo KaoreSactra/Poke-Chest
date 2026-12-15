@@ -2,16 +2,23 @@
 #include <cstdint>
 
 // Supported game types (sequential enum used as array index)
-enum class GameType { ZA, S, V, Sw, Sh, BD, SP, LA, GP, GE, FR, LG, FR_ES, LG_ES, FR_DE, LG_DE, FR_IT, LG_IT, FR_FR, LG_FR, FR_JA, LG_JA };
-static constexpr int GAME_TYPE_COUNT = 22;
+// PokeChest: R, Ru, E no fim (Ruby, Sapphire, Emerald), só de saves de emulador no SD; o fim da lista não
+// muda o índice dos outros.
+enum class GameType { ZA, S, V, Sw, Sh, BD, SP, LA, GP, GE, FR, LG, FR_ES, LG_ES, FR_DE, LG_DE, FR_IT, LG_IT, FR_FR, LG_FR, FR_JA, LG_JA,
+                      Ru, Sa, Em };
+static constexpr int GAME_TYPE_COUNT = 25;   // PokeChest: + Ruby, Sapphire, Emerald
 
 inline bool isSV(GameType g) { return g == GameType::S || g == GameType::V; }
 inline bool isSwSh(GameType g) { return g == GameType::Sw || g == GameType::Sh; }
 inline bool isBDSP(GameType g) { return g == GameType::BD || g == GameType::SP; }
 inline bool isLGPE(GameType g) { return g == GameType::GP || g == GameType::GE; }
 inline bool isFRLG_JA(GameType g) { return g == GameType::FR_JA || g == GameType::LG_JA; }
+// PokeChest: Ruby, Sapphire e Emerald (saves de emulador). O resto do app trata os três como FireRed/LeafGreen
+// (isFRLG = "save de GBA"): mesmo formato de boxes, de Pokémon (PK3) e mesma pasta de bancos.
+inline bool isRSE(GameType g) { return g == GameType::Ru || g == GameType::Sa || g == GameType::Em; }
 inline bool isFRLG(GameType g) {
-    return g == GameType::FR    || g == GameType::LG    ||
+    return isRSE(g) ||
+           g == GameType::FR    || g == GameType::LG    ||
            g == GameType::FR_ES || g == GameType::LG_ES ||
            g == GameType::FR_DE || g == GameType::LG_DE ||
            g == GameType::FR_IT || g == GameType::LG_IT ||
@@ -131,6 +138,20 @@ inline const GameInfo& gameInfo(GameType g) {
         {0x0100F1E0233FA000, "LeafGreen_j.sav",  "Pokemon LeafGreen (JA)",        "FireRed / LeafGreen",
          "FireRedLeafGreen", "LeafGreen_JA",      "pk3", 100,   14, 30, 80,    0, 80,
          false, false, "", "FRLG"},
+        // PokeChest: Ruby, Sapphire e Emerald, só de saves de emulador (sem título no console). Mesma pasta de
+        // bancos de FireRed/LeafGreen: os Pokémon passam entre os cinco.
+        // Ru
+        {0, "",                                  "Pokemon Ruby",                  "FireRed / LeafGreen",
+         "FireRedLeafGreen", "Ruby",              "pk3", 100,   14, 30, 80,    0, 80,
+         false, false, "", "RS"},
+        // Sa
+        {0, "",                                  "Pokemon Sapphire",              "FireRed / LeafGreen",
+         "FireRedLeafGreen", "Sapphire",          "pk3", 100,   14, 30, 80,    0, 80,
+         false, false, "", "RS"},
+        // Em
+        {0, "",                                  "Pokemon Emerald",               "FireRed / LeafGreen",
+         "FireRedLeafGreen", "Emerald",           "pk3", 100,   14, 30, 80,    0, 80,
+         false, false, "", "E"},
     };
     return INFO[static_cast<int>(g)];
 }
@@ -158,6 +179,8 @@ inline GameType pairedGame(GameType g) {
         case GameType::LG_FR: return GameType::FR_FR;
         case GameType::FR_JA: return GameType::LG_JA;
         case GameType::LG_JA: return GameType::FR_JA;
+        case GameType::Ru: return GameType::Sa;
+        case GameType::Sa: return GameType::Ru;
         default: return g;
     }
 }

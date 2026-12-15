@@ -22,7 +22,9 @@
 namespace {
 
 bool wouldBlock() {
-    return errno == EAGAIN || errno == EWOULDBLOCK || errno == EINPROGRESS;
+    // PokeChest: sem espaço no buffer da rede também é "tente depois", não conexão perdida.
+    return errno == EAGAIN || errno == EWOULDBLOCK || errno == EINPROGRESS
+        || errno == ENOBUFS || errno == ENOMEM || errno == EINTR;
 }
 
 bool setNonBlocking(int fd) {
@@ -37,6 +39,9 @@ const char* statusText(int status) {
         case 403: return "Forbidden";
         case 404: return "Not Found";
         case 405: return "Method Not Allowed";
+        case 409: return "Conflict";
+        case 413: return "Payload Too Large";
+        case 429: return "Too Many Requests";
         case 431: return "Request Header Fields Too Large";
         default:  return "Internal Server Error";
     }
@@ -90,8 +95,10 @@ int WebServer::Request::intParam(const char* name, int fallback) const {
 
 // --- Lifecycle ----------------------------------------------------------------
 
-bool WebServer::start(uint16_t port, Handler handler) {
+bool WebServer::start(uint16_t port, Handler handler, bool allowPost, size_t maxBody) {
     stop();
+    allowPost_ = allowPost;
+    maxRequest_ = MAX_REQUEST + (allowPost ? maxBody : 0);
     error_.clear();
     handler_ = std::move(handler);
     requests_ = 0;
@@ -215,7 +222,7 @@ bool WebServer::readFrom(Conn& c) {
             c.in.append(buf, static_cast<size_t>(n));
             c.lastActive = SDL_GetTicks();
             any = true;
-            if (c.in.size() > MAX_REQUEST) break;
+            if (c.in.size() > maxRequest_) break;
             continue;
         }
         if (n == 0 || !wouldBlock())
@@ -228,7 +235,9 @@ bool WebServer::readFrom(Conn& c) {
 bool WebServer::sendTo(Conn& c) {
     bool any = false;
     while (c.sent < c.out.size()) {
-        const ssize_t n = send(c.fd, c.out.data() + c.sent, c.out.size() - c.sent, 0);
+        // PokeChest: em pedaços; as boxes de um save passam de 400 KB numa resposta.
+        const size_t part = std::min<size_t>(c.out.size() - c.sent, 16 * 1024);
+        const ssize_t n = send(c.fd, c.out.data() + c.sent, part, 0);
         if (n > 0) {
             c.sent += static_cast<size_t>(n);
             c.lastActive = SDL_GetTicks();
@@ -256,7 +265,7 @@ bool WebServer::answerReady(Conn& c) {
     if (!c.out.empty()) return false;   // one answer at a time
     const size_t headEnd = c.in.find("\r\n\r\n");
     if (headEnd == std::string::npos) {
-        if (c.in.size() > MAX_REQUEST) {
+        if (c.in.size() > MAX_REQUEST) {   // só a cabeça
             respond(c, "HTTP/1.1 431 Request Header Fields Too Large\r\n"
                        "Content-Length: 0\r\nConnection: close\r\n\r\n", true);
             return true;
@@ -264,7 +273,20 @@ bool WebServer::answerReady(Conn& c) {
         return false;
     }
     const std::string head = c.in.substr(0, headEnd);
-    c.in.erase(0, headEnd + 4);   // GET has no body; a pipelined one stays
+
+    // PokeChest: um POST só é respondido quando o corpo inteiro chegou.
+    std::string body;
+    size_t bodyLen = 0;
+    if (allowPost_ && head.compare(0, 5, "POST ") == 0) {
+        bodyLen = static_cast<size_t>(std::strtoul(headerValue(head, "Content-Length").c_str(), nullptr, 10));
+        if (headEnd + 4 + bodyLen > maxRequest_) {
+            respond(c, "HTTP/1.1 413 Payload Too Large\r\nContent-Length: 0\r\nConnection: close\r\n\r\n", true);
+            return true;
+        }
+        if (c.in.size() < headEnd + 4 + bodyLen) return false;
+        body = c.in.substr(headEnd + 4, bodyLen);
+    }
+    c.in.erase(0, headEnd + 4 + bodyLen);   // GET has no body; a pipelined one stays
     requests_++;
 
     // "GET /path?query HTTP/1.1"
@@ -283,13 +305,15 @@ bool WebServer::answerReady(Conn& c) {
     for (auto& ch : connHdr) ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
     const bool wantsClose = http10 ? connHdr != "keep-alive" : connHdr == "close";
 
-    if (method != "GET" && method != "HEAD") {
+    if (method != "GET" && method != "HEAD" && !(allowPost_ && method == "POST")) {
         respond(c, "HTTP/1.1 405 Method Not Allowed\r\nAllow: GET\r\n"
                    "Content-Length: 0\r\nConnection: close\r\n\r\n", true);
         return true;
     }
 
     Request req;
+    req.method = method;
+    req.body = std::move(body);
     const size_t q = target.find('?');
     req.path = target.substr(0, q);
     if (q != std::string::npos) req.query = target.substr(q + 1);
@@ -304,7 +328,7 @@ bool WebServer::answerReady(Conn& c) {
     out += res.cacheable ? "Cache-Control: private, max-age=86400\r\n" : "Cache-Control: no-store\r\n";
     out += "X-Content-Type-Options: nosniff\r\nReferrer-Policy: no-referrer\r\n";
     out += wantsClose ? "Connection: close\r\n\r\n" : "Connection: keep-alive\r\n\r\n";
-    if (method == "GET") out += res.body;
+    if (method != "HEAD") out += res.body;
     respond(c, out, wantsClose);
     return true;
 }

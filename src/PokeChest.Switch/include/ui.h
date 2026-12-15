@@ -9,6 +9,7 @@
 #include "update.h"
 #include "web_server.h"
 #include "dex_pack.h"
+#include "emu_saves.h"
 #include <SDL2/SDL.h>
 #include <SDL2/SDL_ttf.h>
 #include <SDL2/SDL_image.h>
@@ -296,6 +297,26 @@ private:
     void drawAnimSprite(int apiId, bool shiny, SDL_Texture* fallback, int cx, int cy, int size);
     int  apiIdOf(uint16_t species, uint8_t form);       // 0 quando a forma não tem sprite próprio
     void freeAnimCache();
+
+    // --- PokeChest: conexão com o app de PC (source/ui_pclink.cpp) --------------------------
+    struct PcLinkState {
+        std::string code, token, pcName;
+        int  tries = 0;
+        int  changes = 0;        // espaços gravados a pedido do PC
+        bool inSession = false;  // aberta com um jogo ou bancos na tela de boxes
+        bool redraw = true;
+    };
+    // Um lugar que o PC vê: o save aberto ou um banco (aberto, em memória, ou um arquivo no SD).
+    struct PcLinkPlace {
+        std::string id, name, path;
+        GameType game = GameType::Sw;
+        enum class Kind { Save, RightBank, LeftBank, File } kind = Kind::File;
+    };
+    void showPcLink();
+    void drawPcLink(const PcLinkState& st, const std::string& address);
+    WebServer::Response pcLinkRoute(PcLinkState& st, const WebServer::Request& r);
+    std::vector<PcLinkPlace> pcLinkPlaces(const PcLinkState& st);
+    WebServer::Response pcLinkApply(PcLinkState& st, const std::string& body);
 
     // --- PokeChest: Jardins (source/ui_garden.cpp), como os do app de PC -------------------
     struct GardenResident {
@@ -596,6 +617,22 @@ private:
     bool gameSelOnAllBanks_ = false;  // cursor is on the "All banks" tile
     bool allBanksMode_ = false;       // entered bank selector via "View All Banks"
     std::vector<GameType> availableGames_;
+    // PokeChest: saves de emulador do perfil (GBA do Tico), na mesma grade. Em gameSelList_ entram como
+    // -(k+1), k o índice aqui; emuSavePath_ diz ao selectGame que o save é esse arquivo do SD.
+    std::vector<EmuSaves::EmuSave> emuSaves_;
+    bool emuShowHidden_ = false;
+    std::string emuSavePath_;
+    void loadEmuSaves();
+    bool listIsEmu(int listIdx) const { return gameSelList_[listIdx] < 0; }
+    const EmuSaves::EmuSave& listEmu(int listIdx) const { return emuSaves_[-gameSelList_[listIdx] - 1]; }
+    GameType listGame(int listIdx) const {
+        return listIsEmu(listIdx) ? listEmu(listIdx).game : availableGames_[gameSelList_[listIdx]];
+    }
+    void selectListEntry(int listIdx);
+    std::unordered_map<std::string, SDL_Texture*> emuCoverCache_;   // capa do Tico por caminho (nullptr: falhou)
+    // A capa do save de emulador no quadrado (x, y, size), ou o ícone do jogo quando não há capa.
+    void drawListIcon(int listIdx, int x, int y, int size, int radius, SDL_Color bg);
+    void toggleEmuHidden(int listIdx);
     std::unordered_map<GameType, SDL_Texture*> gameIconCache_;
     std::unordered_map<GameType, int> gameBankCounts_;
     void refreshBankCounts();
@@ -954,6 +991,7 @@ private:
     // destinations, right column settings and leaving.
     enum class MenuId {
         Search, ExportPk, ExportCards, SortBank, PhoneView,   // PokeChest: sem Wondercard e ImportCard
+        PcLink,   // PokeChest: Conectar ao PC
         Pokedex, Garden,   // PokeChest
         SwitchBank, SwitchLeft, SwitchRight, ChangeGame,
         Theme, Language, SaveQuit, QuitNoSave, SaveBanks, ChangeGameNoSave,

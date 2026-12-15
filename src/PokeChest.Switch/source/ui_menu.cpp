@@ -50,8 +50,10 @@ std::vector<UI::MenuItem> UI::menuItems() const {
         items.push_back({MenuId::SortBank, 0});
     // Phone view gives way to the exports the same way, so the column never
     // grows past the height it has with a selection.
-    if (selectedSlots_.empty())
+    if (selectedSlots_.empty()) {
         items.push_back({MenuId::PhoneView, 0});
+        items.push_back({MenuId::PcLink, 0});   // PokeChest
+    }
     if (dual) {
         items.push_back({MenuId::SwitchLeft, 0});
         items.push_back({MenuId::SwitchRight, 0});
@@ -265,6 +267,10 @@ void UI::menuActivate(MenuId id, bool& running) {
     case MenuId::PhoneView:
         showMenu_ = false;
         showPhoneView();
+        return;
+    case MenuId::PcLink:    // PokeChest
+        showMenu_ = false;
+        showPcLink();
         return;
     case MenuId::Pokedex:   // PokeChest
         showMenu_ = false;
@@ -605,6 +611,7 @@ void UI::drawMenuPopup() {
                 title = i18n::fmt(StrKey::MenuExportCards, std::to_string(selectedSlots_.size())); break;
             case MenuId::SortBank:    iconName = "sort";   titleKey = StrKey::MenuSort;       descKey = StrKey::MenuDescSort;   break;
             case MenuId::PhoneView:   iconName = "phone";  titleKey = StrKey::MenuPhone;      descKey = StrKey::MenuDescPhone;  break;
+            case MenuId::PcLink:      iconName = "pclink"; titleKey = "menu_pclink"; descKey = "menu_desc_pclink"; break;
             case MenuId::Pokedex:     iconName = "pokedex"; titleKey = "menu_pokedex"; break;
             case MenuId::Garden:      iconName = "garden";  titleKey = "menu_garden";  break;
             case MenuId::SwitchBank:  iconName = "bank";   titleKey = StrKey::MenuSwitchBank; value = activeBankName_; break;

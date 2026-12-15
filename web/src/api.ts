@@ -36,7 +36,10 @@ export type Progress = { seen: string[]; caught: string[]; owned: string[] };
 
 async function get<T>(url: string): Promise<T> {
   const response = await fetch(url);
-  if (!response.ok) throw new Error(`Falha ao carregar (${response.status}).`);
+  if (!response.ok) {
+    const body = await response.json().catch(() => null);
+    throw new Error(body?.error ?? `Falha ao carregar (${response.status}).`);
+  }
   return (await response.json()) as T;
 }
 
@@ -57,6 +60,24 @@ export const readSave = (id: string) => get<Save>(`/api/saves/${id}`);
 export const readProgress = () => get<Progress>("/api/progress");
 
 export const readVault = () => get<Box[]>("/api/vault");
+
+/** Conexão com o PokeChest do Switch: os lugares dele entram em /api/saves com id "switch-...". */
+export type SwitchFound = { name: string; address: string };
+export const isSwitch = (place: string) => place.startsWith("switch-");
+export const readSwitch = () => get<{ connected: boolean; address: string | null }>("/api/switch");
+export const findSwitch = () => get<SwitchFound[]>("/api/switch/find");
+export const disconnectSwitch = () => fetch("/api/switch", { method: "DELETE" });
+
+export async function pairSwitch(address: string, code: string): Promise<void> {
+  const response = await fetch("/api/switch/pair", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ address, code }),
+  });
+  if (response.ok) return;
+  const body = await response.json().catch(() => null);
+  throw new Error(body?.error ?? `Falha ao conectar (${response.status}).`);
+}
 
 /** O que está nas boxes, no time e no cofre agora, sem repetir (o shiny conta à parte). */
 export const readOwned = () => get<Pokemon[]>("/api/owned");

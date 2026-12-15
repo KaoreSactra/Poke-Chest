@@ -5,6 +5,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.FileProviders;
 using PokeChest.Core;
 using PokeChest.Core.Ftp;
+using PokeChest.Core.Switch;
 
 namespace PokeChest.Server;
 
@@ -12,7 +13,8 @@ namespace PokeChest.Server;
 public static class AppServer
 {
     public static WebApplication Create(
-        string url, string webRoot, SaveLibrary library, Storage storage, Preferences preferences, SyncService sync, Assets assets)
+        string url, string webRoot, SaveLibrary library, Storage storage, Preferences preferences, SyncService sync, Assets assets,
+        SwitchLink link)
     {
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions
         {
@@ -58,9 +60,20 @@ public static class AppServer
             DexReader.Read(number, form, game) is { } entry ? Results.Ok(entry) : Results.NotFound());
 
         // Os saves são registrados pelo app de desktop; a API não recebe caminhos.
-        app.MapGet("/api/saves", () => library.List());
+        // Os lugares do Switch conectado entram na mesma lista, depois dos saves do PC.
+        app.MapGet("/api/saves", () => library.List().Concat(link.List()));
         app.MapGet("/api/saves/{id}", (string id) =>
-            library.Read(id) is { } save ? Results.Ok(save) : Results.NotFound());
+        {
+            try
+            {
+                var save = SwitchLink.IsPlace(id) ? link.Read(id) : library.Read(id);
+                return save is not null ? Results.Ok(save) : Results.NotFound();
+            }
+            catch (Exception error) when (error is MoveException or IOException)
+            {
+                return Results.BadRequest(new { error = error.Message });
+            }
+        });
         app.MapDelete("/api/saves/{id}", (string id) =>
         {
             library.Remove(id);
@@ -69,6 +82,7 @@ public static class AppServer
         app.MapGet("/api/progress", () => storage.Progress());
 
         ConsoleRoutes.Map(app, sync);
+        SwitchRoutes.Map(app, link);
 
         app.MapGet("/api/settings", () => preferences.Read());
         app.MapPut("/api/settings", (Settings settings) =>

@@ -324,9 +324,15 @@ public sealed class SyncService : IDisposable
     /// <summary>Do mais novo ao mais antigo, pela data do arquivo no console.</summary>
     private static async Task<List<RemoteFile>> Matching(FtpClient client, string folder, Func<string, bool> matches)
     {
+        return await client.WithRetry(() => List(client, folder, matches));
+    }
+
+    private static async Task<List<RemoteFile>> List(FtpClient client, string folder, Func<string, bool> matches)
+    {
         // Sem data no servidor, o nome do JKSV (que leva data e hora) serve de ordem.
         var names = (await client.ListFileNames(folder))
-            .Where(matches)
+            // Um envio interrompido não é um save.
+            .Where(name => !name.EndsWith(FtpClient.PartialSuffix, StringComparison.OrdinalIgnoreCase) && matches(name))
             .OrderByDescending(name => name, StringComparer.OrdinalIgnoreCase)
             .Take(60);
         var dated = new List<RemoteFile>();

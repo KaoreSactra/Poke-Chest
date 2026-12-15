@@ -18,8 +18,10 @@
 class WebServer {
 public:
     struct Request {
+        std::string method;  // "GET" or "POST" (PokeChest: POST só quando allowPost)
         std::string path;    // "/api/box", without the query
         std::string query;   // "src=3&b=2", without the '?'
+        std::string body;    // the POST body
         // One value of the query, "" when it is not there. Not decoded: the
         // routes only ever take numbers.
         std::string param(const char* name) const;
@@ -37,7 +39,9 @@ public:
 
     // Listens on the first free port from `port` on. False, with error() set,
     // when no socket could be opened.
-    bool start(uint16_t port, Handler handler);
+    // PokeChest: `allowPost` aceita POST com corpo de até `maxBody` bytes (a conexão com o PC); a visão no
+    // celular continua só GET.
+    bool start(uint16_t port, Handler handler, bool allowPost = false, size_t maxBody = 0);
     void stop();
     bool running() const { return listenFd_ >= 0; }
 
@@ -71,6 +75,8 @@ private:
     static constexpr uint32_t IDLE_MS = 15000;
 
     int listenFd_ = -1;
+    bool allowPost_ = false;
+    size_t maxRequest_ = MAX_REQUEST;
     uint16_t port_ = 0;
     Handler handler_;
     std::string error_;

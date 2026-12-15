@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { removeSave, type SaveSummary } from "./api";
+import { removeSave, type SaveSummary, isSwitch } from "./api";
 import type { Library } from "./useSaves";
 import { desktop, importFound, onMessage, send, type Candidate } from "./window";
 
@@ -43,6 +43,9 @@ export function SavesSettings({ library, fromConsole }: { library: Library; from
       setError(String(cause));
     }
   }
+
+  // Os lugares do Switch conectado não são arquivos desta lista.
+  const files = library.saves.filter((save) => !isSwitch(save.id));
 
   return (
     <>
@@ -94,9 +97,9 @@ export function SavesSettings({ library, fromConsole }: { library: Library; from
       )}
 
       <h3>Na lista</h3>
-      {library.saves.length === 0 && <p>Nenhum save adicionado.</p>}
+      {files.length === 0 && <p>Nenhum save adicionado.</p>}
       <ul className="save-list">
-        {library.saves.map((save) => (
+        {files.map((save) => (
           <li key={save.id}>
             <div>
               <strong>{save.game ? `${save.game} · ${save.trainer}` : "Arquivo indisponível"}</strong>

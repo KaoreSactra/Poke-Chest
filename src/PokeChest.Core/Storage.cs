@@ -1,8 +1,9 @@
 using PKHeX.Core;
+using PokeChest.Core.Switch;
 
 namespace PokeChest.Core;
 
-/// <param name="Place">"vault" ou o id de um save registrado.</param>
+/// <param name="Place">"vault", o id de um save registrado ou de um lugar do Switch conectado.</param>
 public sealed record SlotRef(string Place, int Box, int Slot);
 
 /// <param name="Hash">O que a interface viu neste espaço.</param>
@@ -19,7 +20,7 @@ public sealed class MoveException(string message) : Exception(message);
 /// Cofre e movimentação. O destino é sempre gravado antes de a origem ser apagada:
 /// uma falha no meio pode deixar uma cópia a mais, nunca perder o Pokémon.
 /// </summary>
-public sealed class Storage(SaveLibrary library, string dataFolder)
+public sealed class Storage(SaveLibrary library, string dataFolder, SwitchLink? link = null)
 {
     public const string VaultPlace = "vault";
     private const int BackupsKept = 50;
@@ -178,11 +179,11 @@ public sealed class Storage(SaveLibrary library, string dataFolder)
                 try
                 {
                     if (target is not null)
-                        warnings.AddRange(Put(target.File, to, pk).Select(warning => $"{name}: {warning}"));
+                        warnings.AddRange(Put(target, to, pk).Select(warning => $"{name}: {warning}"));
                     else
                         entries.Add(entry is null
                             ? new Stored(to.Box, to.Slot, pk.GetType().Name, PokemonInfo.StoredBytes(pk),
-                                $"{SaveReader.GameName(source!.File)} · {source.File.OT}", DateTime.UtcNow)
+                                OriginOf(source!), DateTime.UtcNow)
                             : entry with { Box = to.Box, Slot = to.Slot });
                     free.Dequeue();
                     moved.Add(new Moved(from, to));
@@ -210,8 +211,9 @@ public sealed class Storage(SaveLibrary library, string dataFolder)
                 {
                     if (source is not null) Commit(source);
                 }
-                catch
+                catch (Exception error) when (error is not SwitchLostException)
                 {
+                    // Resposta duvidosa do Switch não desfaz: melhor uma cópia a mais que perder.
                     vault.Write(original);
                     throw;
                 }
@@ -273,7 +275,7 @@ public sealed class Storage(SaveLibrary library, string dataFolder)
         var save = Open(from.Place);
         var pk = Take(save.File, from, hash);
         var stored = new Stored(to.Box, to.Slot, pk.GetType().Name, PokemonInfo.StoredBytes(pk),
-            $"{SaveReader.GameName(save.File)} · {save.File.OT}", DateTime.UtcNow);
+            OriginOf(save), DateTime.UtcNow);
 
         vault.Write([.. entries, stored]);
         try
@@ -281,7 +283,7 @@ public sealed class Storage(SaveLibrary library, string dataFolder)
             Clear(save.File, from);
             Commit(save);
         }
-        catch
+        catch (Exception error) when (error is not SwitchLostException)
         {
             vault.Write(entries);
             throw;
@@ -293,7 +295,7 @@ public sealed class Storage(SaveLibrary library, string dataFolder)
         var entries = vault.Read();
         var source = Find(entries, from, hash);
         var save = Open(to.Place);
-        var warnings = Put(save.File, to, source.ToPkm());
+        var warnings = Put(save, to, source.ToPkm());
         Commit(save);
 
         entries.Remove(source);
@@ -305,7 +307,7 @@ public sealed class Storage(SaveLibrary library, string dataFolder)
     {
         var source = Open(from.Place);
         var target = Open(to.Place);
-        var warnings = Put(target.File, to, Take(source.File, from, hash));
+        var warnings = Put(target, to, Take(source.File, from, hash));
         Clear(source.File, from);
         Commit(target);
         Commit(source);
@@ -353,8 +355,9 @@ public sealed class Storage(SaveLibrary library, string dataFolder)
             : throw new MoveException("O save mudou desde que foi lido. Tente de novo.");
     }
 
-    private IReadOnlyList<string> Put(SaveFile save, SlotRef at, PKM pk)
+    private IReadOnlyList<string> Put(OpenSave open, SlotRef at, PKM pk)
     {
+        var save = open.File;
         CheckSaveSlot(save, at);
         if (save.GetBoxSlotAtIndex(at.Box, at.Slot).Species != 0)
             throw new MoveException("O espaço de destino já está ocupado.");
@@ -370,7 +373,9 @@ public sealed class Storage(SaveLibrary library, string dataFolder)
             throw new MoveException("Este Pokémon não existe nesse jogo.");
         }
 
-        save.SetBoxSlotAtIndex(pk, at.Box, at.Slot);
+        // Num lugar do Switch o save do PC é só um molde: dono e Pokédex quem ajusta é o Switch, ao gravar.
+        if (open.Remote is null) save.SetBoxSlotAtIndex(pk, at.Box, at.Slot);
+        else save.SetBoxSlotAtIndex(pk, at.Box, at.Slot, EntityImportSettings.None);
         return warnings;
     }
 
@@ -387,10 +392,22 @@ public sealed class Storage(SaveLibrary library, string dataFolder)
     private static void Clear(SaveFile save, SlotRef at) =>
         save.SetBoxSlotAtIndex(save.BlankPKM, at.Box, at.Slot, EntityImportSettings.None);
 
-    private sealed record OpenSave(string Id, string Path, byte[] Original, DateTime Written, SaveFile File);
+    /// <param name="Remote">O que o Switch mandou, quando o lugar é dele; nulo num arquivo do PC.</param>
+    private sealed record OpenSave(
+        string Id, string Path, byte[] Original, DateTime Written, SaveFile File, SwitchLink.Snapshot? Remote = null);
+
+    private static string OriginOf(OpenSave save) => save.Remote is { } remote
+        ? $"Switch · {remote.Place.Name}"
+        : $"{SaveReader.GameName(save.File)} · {save.File.OT}";
 
     private OpenSave Open(string id)
     {
+        if (link is not null && SwitchLink.IsPlace(id))
+        {
+            var (file, snapshot) = link.Open(id);
+            return new OpenSave(id, "", [], default, file, snapshot);
+        }
+
         var path = library.PathOf(id) ?? throw new MoveException("Save não está na lista.");
         if (!File.Exists(path)) throw new MoveException("Arquivo do save não encontrado.");
 
@@ -412,6 +429,14 @@ public sealed class Storage(SaveLibrary library, string dataFolder)
 
     private void Commit(OpenSave save)
     {
+        if (save.Remote is { } remote)
+        {
+            // Como era antes, guardado aqui no PC; o Switch não faz backup dos bancos.
+            Backup(save.Id, "switch.json", System.Text.Encoding.UTF8.GetBytes(remote.Json));
+            link!.Commit(remote, save.File);
+            return;
+        }
+
         var content = save.File.Write().ToArray();
         if (SaveReader.Open(content.ToArray()) is null)
             throw new MoveException("O save gerado não pôde ser relido; nada foi gravado nele.");
